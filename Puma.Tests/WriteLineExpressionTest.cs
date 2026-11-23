@@ -24,6 +24,98 @@ namespace test
     public class WriteLineExpressionTest
     {
         [TestMethod]
+        public void ProvidedExample_NumericFormatSpecifiers_EmitExactCppOutput()
+        {
+            const string source =
+@"startstart
+    x = 5
+    y = 10.0
+    z = x flt + y
+    s = ""The value of x is {x:02d}\nThe value of y is {y:.2f}\nThe value of z is {z:0.3g}""
+    WriteLn(s)
+    Pause()
+";
+            const string expected =
+@"#include <cstdint>
+#include <string>
+#include <format>
+#include <PumaType/String.hpp>
+#include <PumaConsole/Console.hpp>
+
+// start
+int main()
+{
+    auto x = (int64_t)5;
+    auto y = (double)10.0;
+    auto z = (double) x + y;
+    auto s = PumaType::String(""The value of x is "", (size_t)(sizeof(""The value of x is "") - 1));
+    auto puma_tmp_str_0 = std::format(""{:02d}"", x);
+    s += PumaType::String(puma_tmp_str_0.c_str(), (size_t)puma_tmp_str_0.size());
+    s += PumaType::String(""\nThe value of y is "", (size_t)(sizeof(""\nThe value of y is "") - 1));
+    auto puma_tmp_str_1 = std::format(""{:.2f}"", y);
+    s += PumaType::String(puma_tmp_str_1.c_str(), (size_t)puma_tmp_str_1.size());
+    s += PumaType::String(""\nThe value of z is "", (size_t)(sizeof(""\nThe value of z is "") - 1));
+    auto puma_tmp_str_2 = std::format(""{:0.3g}"", z);
+    s += PumaType::String(puma_tmp_str_2.c_str(), (size_t)puma_tmp_str_2.size());
+    PumaConsole::WriteLn(s);
+    PumaConsole::Pause();
+
+    return 0;
+}";
+            var tokens = new Lexer().Tokenize(source);
+            var ast = new Parser().Parse(tokens);
+            var generated = new Codegen().Generate(ast);
+
+            Assert.AreEqual(expected.Replace("\r\n", "\n"), generated.Replace("\r\n", "\n").Trim());
+        }
+
+
+        [TestMethod]
+        public void ProvidedExample_MultilineNumericInterpolation_EmitsExactCppOutput()
+        {
+            const string source =
+@"start
+    x = 5
+    y = 10.0
+    z = x flt + y
+    s = ""The value of x is {x}\nThe value of y is {y}\nThe value of z is {z}""
+    WriteLn(s)
+    Pause()
+";
+            const string expected =
+@"#include <cstdint>
+#include <string>
+#include <PumaType/String.hpp>
+#include <PumaConsole/Console.hpp>
+
+// start
+int main()
+{
+    auto x = (int64_t)5;
+    auto y = (double)10.0;
+    auto z = (double) x + y;
+    auto s = PumaType::String(""The value of x is "", (size_t)(sizeof(""The value of x is "") - 1));
+    auto puma_tmp_str_0 = std::to_string(x);
+    s += PumaType::String(puma_tmp_str_0.c_str(), (size_t)puma_tmp_str_0.size());
+    s += PumaType::String(""\nThe value of y is "", (size_t)(sizeof(""\nThe value of y is "") - 1));
+    auto puma_tmp_str_1 = std::to_string(y);
+    s += PumaType::String(puma_tmp_str_1.c_str(), (size_t)puma_tmp_str_1.size());
+    s += PumaType::String(""\nThe value of z is "", (size_t)(sizeof(""\nThe value of z is "") - 1));
+    auto puma_tmp_str_2 = std::to_string(z);
+    s += PumaType::String(puma_tmp_str_2.c_str(), (size_t)puma_tmp_str_2.size());
+    PumaConsole::WriteLn(s);
+    PumaConsole::Pause();
+
+    return 0;
+}";
+            var tokens = new Lexer().Tokenize(source);
+            var ast = new Parser().Parse(tokens);
+            var generated = new Codegen().Generate(ast);
+
+            Assert.AreEqual(expected.Replace("\r\n", "\n"), generated.Replace("\r\n", "\n").Trim());
+        }
+
+        [TestMethod]
         public void ProvidedExample_DefaultStringInterpolation_EmitsExactCppOutput()
         {
             const string source =

@@ -10,7 +10,7 @@
 - Puma standard-library String and Character `ToUTF8()` return non-NUL-terminated UTF-8 byte pointers. Always use `Size()` for byte length; do not assume NUL termination or use `strlen`/C-string APIs on these pointers.
 
 ## Naming Conventions
-- Name compiler-generated string-conversion temporaries `puma_tmp_str_<number>`, using deterministic numbering per independent emission scope and collision checks against user declarations/parameters. Preserve user-written identifiers and avoid C++ reserved double-underscore names.
+- Name compiler-generated string-conversion temporaries `puma_tmp_str_<number>`, using deterministic numbering per independent emission scope and collision checks against user declarations/parameters. Align regression expectations with the established naming convention rather than changing the compiler naming scheme. Preserve user-written identifiers and avoid C++ reserved double-underscore names.
 
 ## Task Management
 - Break large tasks into smaller tasks that can be completed in one session, then continue iteratively. 
@@ -25,6 +25,7 @@
 ## Unit Testing
 - When adding compiler regression tests from user-provided examples, preserve both the supplied Puma input and expected C++ output as requested rather than correcting their semantics. For the StringVariableWriteLn regression, retain the original Puma input, including `WriteLn(s)`, and expect `auto s = PumaType::String("The value of z is 5", (size_t)(sizeof("The value of z is 5") - 1));` in the C++ output. Leave the test unrun pending user review.
 - Use the namespaced `PumaType::String` C++ API in unit-test expectations, not `PumaTypeString`.
+- For Puma numeric interpolation coverage, remove the invalid `{x:f}` fixture with integer `x`; retain the corrected, type-appropriate regression with `{x:02d}`, `{y:.2f}`, and `{z:0.3g}` instead of restoring the removed fixture.
 
 ## Specification Reference
 - The specification text file is located at `C:\Users\dabur\source\repos\Puma Programming Language Specification.txt`.

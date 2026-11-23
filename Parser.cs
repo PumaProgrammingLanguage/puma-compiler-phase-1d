@@ -15,6 +15,7 @@
 //   See the License for the specific language governing permissions and
 //   limitations under the License.
 
+using System.Text.RegularExpressions;
 using static Puma.Lexer;
 
 namespace Puma
@@ -2114,6 +2115,7 @@ namespace Puma
                         text.Clear();
                         var start = ++i;
                         var depth = 1;
+                        var formatSeparator = -1;
                         char quote = '\0';
                         for (; i < content.Length; i++)
                         {
@@ -2126,9 +2128,12 @@ namespace Puma
                             else if (current is '\'' or '"') quote = current;
                             else if (current == '{') depth++;
                             else if (current == '}' && --depth == 0) break;
+                            else if (current == ':' && depth == 1 && formatSeparator < 0) formatSeparator = i;
                         }
                         if (i == content.Length) throw CreateParserException("Unclosed string interpolation.", token);
-                        var expressionTokens = new Lexer().Tokenize(content[start..i]).Where(t => !IsIgnorable(t)).ToList();
+                        var expressionEnd = formatSeparator < 0 ? i : formatSeparator;
+                        var format = formatSeparator < 0 ? null : content[(formatSeparator + 1)..i];
+                        var expressionTokens = new Lexer().Tokenize(content[start..expressionEnd]).Where(t => !IsIgnorable(t)).ToList();
                         foreach (var index in Enumerable.Range(0, expressionTokens.Count))
                         {
                             var embeddedToken = expressionTokens[index];
@@ -2138,12 +2143,20 @@ namespace Puma
                         }
                         try
                         {
-                            if (expressionTokens.Any(t => t.Category == TokenCategory.Unknown || t.TokenText == ":"))
-                                throw new InvalidOperationException("Invalid expression or unsupported format specifier.");
+                            if (format != null && !Regex.IsMatch(format, @"\A0?(?:[1-9][0-9]*)?(?:[bBdoxX]|(?:\.[0-9]+)?[aAeEfFgG])\z"))
+                                throw new InvalidOperationException("Invalid or unsupported numeric format specifier.");
+                            if (expressionTokens.Any(t => t.Category == TokenCategory.Unknown))
+                                throw new InvalidOperationException("Invalid expression.");
                             var embedded = Parser.ParseExpression(expressionTokens);
                             if (!IsCompleteInterpolationExpression(embedded))
                                 throw new InvalidOperationException("Expected a complete expression.");
-                            result.Arguments.Add(new ExpressionNode { Kind = ExpressionKind.StringConversion, Left = embedded, SourceSpan = embedded!.SourceSpan });
+                            result.Arguments.Add(new ExpressionNode
+                            {
+                                Kind = ExpressionKind.StringConversion,
+                                Left = embedded,
+                                FormatSpecifier = format,
+                                SourceSpan = embedded!.SourceSpan
+                            });
                         }
                         catch (InvalidOperationException error)
                         {

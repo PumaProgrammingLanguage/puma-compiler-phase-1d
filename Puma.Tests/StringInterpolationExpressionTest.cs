@@ -68,6 +68,8 @@ namespace test
         [DataRow("\"x}\"")]
         [DataRow("\"{x +}\"")]
         [DataRow("\"{x y}\"")]
+        [DataRow("\"{x:}\"")]
+        [DataRow("\"{x:.2d}\"")]
         [DataRow("\"{x:f0.2}\"")]
         [DataRow("\"{(x}\"")]
         [DataRow("\"{F(}\"")]
@@ -91,6 +93,63 @@ namespace test
             Assert.AreEqual(ExpressionKind.Binary, embedded.Kind);
             Assert.AreEqual("+", embedded.Value);
             Assert.AreEqual(new SourceSpan(3, 17, 3, 18), embedded.Left!.SourceSpan);
+        }
+
+        [TestMethod]
+        public void FormattedInterpolationInReturn_EmitsExactCppOutput()
+        {
+            const string source = "functions\n    Render(n int) str\n        return \"value: {n + 1:02d}\"\n";
+            const string expected = "#include <cstdint>\n#include <string>\n#include <format>\n#include <PumaType/String.hpp>\n\n// functions\nPumaType::String Render(int64_t n)\n{\n    return PumaType::String(\"value: \", (size_t)(sizeof(\"value: \") - 1)) + [](const auto& value) { const auto puma_tmp_str_0 = std::format(\"{:02d}\", value); return PumaType::String(puma_tmp_str_0.c_str(), (size_t)puma_tmp_str_0.size()); }((n + 1));\n}";
+            Assert.AreEqual(expected, new Codegen().Generate(new Parser().Parse(new Lexer().Tokenize(source))).Replace("\r\n", "\n").Trim());
+        }
+
+        [DataTestMethod]
+        [DataRow("n:12d", "{:12d}", "n")]
+        [DataRow("n:012x", "{:012x}", "n")]
+        [DataRow("value:12.4f", "{:12.4f}", "value")]
+        [DataRow("value:.0f", "{:.0f}", "value")]
+        [DataRow("value:09.3e", "{:09.3e}", "value")]
+        public void SupportedWidthAndPrecision_EmitExactCppOutput(string placeholder, string cppFormat, string operand)
+        {
+            var source = $"start\n    n = 42\n    value = 3.125\n    s = \"Result: {{{placeholder}}}\"\n";
+            var expected = $$"""
+                #include <cstdint>
+                #include <string>
+                #include <format>
+                #include <PumaType/String.hpp>
+
+                // start
+                int main()
+                {
+                    auto n = (int64_t)42;
+                    auto value = (double)3.125;
+                    auto s = PumaType::String("Result: ", (size_t)(sizeof("Result: ") - 1));
+                    auto puma_tmp_str_0 = std::format("{{cppFormat}}", {{operand}});
+                    s += PumaType::String(puma_tmp_str_0.c_str(), (size_t)puma_tmp_str_0.size());
+
+                    return 0;
+                }
+                """;
+            var ast = new Parser().Parse(new Lexer().Tokenize(source));
+            Assert.AreEqual(expected.Replace("\r\n", "\n"), new Codegen().Generate(ast).Replace("\r\n", "\n").Trim());
+        }
+
+        [DataTestMethod]
+        [DataRow("n:<8d")]
+        [DataRow("n:>8d")]
+        [DataRow("n:*^8d")]
+        [DataRow("n:+d")]
+        [DataRow("n:-d")]
+        [DataRow("n: d")]
+        [DataRow("n:#x")]
+        [DataRow("n:#b")]
+        [DataRow("n:{width}d")]
+        [DataRow("value:.{precision}f")]
+        public void UnsupportedFormatOptions_ReportNumericFormatDiagnostic(string placeholder)
+        {
+            var source = $"start\n    n = 42\n    value = 3.125\n    width = 8\n    precision = 2\n    s = \"Result: {{{placeholder}}}\"\n";
+            var error = Assert.ThrowsException<InvalidOperationException>(() => new Parser().Parse(new Lexer().Tokenize(source)));
+            StringAssert.Contains(error.Message, "Invalid or unsupported numeric format specifier.");
         }
 
         [TestMethod]

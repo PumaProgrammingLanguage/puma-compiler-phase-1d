@@ -59,10 +59,14 @@ namespace Puma
                 .Concat(topLevelNodes.OfType<FunctionDeclarationAstNode>().Select(function => function.FunctionDeclarationName))
                 .Where(name => !string.IsNullOrWhiteSpace(name)).Select(name => name!).ToHashSet(StringComparer.Ordinal);
             BindScopedExternalSymbols(topLevelNodes, externalSymbolTable, globalShadows);
-            if (allNodes.SelectMany(GetExpressionRoots).Any(expression => ContainsExpressionKind(expression, ExpressionKind.InterpolatedString)))
+            if (allNodes.SelectMany(GetExpressionRoots).Any(expression => ContainsExpression(expression, node => node.Kind == ExpressionKind.InterpolatedString)))
             {
                 includes.Add("<string>");
                 includes.Add("<PumaType/String.hpp>");
+            }
+            if (allNodes.SelectMany(GetExpressionRoots).Any(expression => ContainsExpression(expression, node => node.FormatSpecifier != null)))
+            {
+                includes.Add("<format>");
             }
             if (allNodes.Any(node => node.Kind == NodeKind.WriteLine)
                 || allNodes.SelectMany(GetExpressionRoots).Any(RequiresConsoleHeader))
@@ -301,6 +305,7 @@ namespace Puma
                 "<cstdint>" => 10,
                 "<stdbool>" => 20,
                 "<string>" => 21,
+                "<format>" => 22,
                 "<PumaType/Character.hpp>" => 30,
                 "<PumaType/StringIterator.hpp>" => 31,
                 "<PumaType/String.hpp>" => 32,
@@ -1718,11 +1723,12 @@ namespace Puma
         private static string GenerateStringConversion(ExpressionNode conversion)
         {
             var value = conversion.Left!;
-            if (value.Kind == ExpressionKind.Literal && ContainsStringLiteral(value)) return ToPumaStringLiteral(value.Value!);
+            if (conversion.FormatSpecifier == null && value.Kind == ExpressionKind.Literal && ContainsStringLiteral(value))
+                return ToPumaStringLiteral(value.Value!);
             var expression = GenerateExpression(value);
-            if (IsSimpleNumericStringConversion(conversion))
+            if (conversion.FormatSpecifier != null || IsSimpleNumericStringConversion(conversion))
             {
-                return "[](const auto& value) { const auto puma_tmp_str_0 = std::to_string(value); "
+                return $"[](const auto& value) {{ const auto puma_tmp_str_0 = {GenerateNumericStringConversion(conversion, "value")}; "
                     + "return PumaType::String(puma_tmp_str_0.c_str(), (size_t)puma_tmp_str_0.size()); }"
                     + $"({expression})";
             }
@@ -1733,6 +1739,10 @@ namespace Puma
                 + "else { const auto puma_tmp_str_0 = std::to_string(value); return PumaType::String(puma_tmp_str_0.data(), (size_t)puma_tmp_str_0.size()); } "
                 + $"}}({expression})";
         }
+
+        private static string GenerateNumericStringConversion(ExpressionNode conversion, string value) => conversion.FormatSpecifier is { } format
+            ? $"std::format(\"{{:{format}}}\", {value})"
+            : $"std::to_string({value})";
 
         private static bool IsSimpleNumericStringConversion(ExpressionNode expression) => expression.Kind == ExpressionKind.StringConversion
             && expression.DeclaredType is not (null or "str" or "char")
@@ -1781,12 +1791,12 @@ namespace Puma
             sb.AppendLine($"{indent}auto {name} = {GenerateStringPart(expression.Arguments[0])};");
             foreach (var part in expression.Arguments.Skip(1))
             {
-                if (IsSimpleNumericStringConversion(part))
+                if (part.FormatSpecifier != null || IsSimpleNumericStringConversion(part))
                 {
-                    var value = part.Left!;
                     var temporaryName = "puma_tmp_str_0";
                     for (var suffix = 1; !temporaryNames.Add(temporaryName); suffix++) temporaryName = "puma_tmp_str_" + suffix;
-                    sb.AppendLine($"{indent}auto {temporaryName} = std::to_string({GenerateExpression(value)});");
+                    var conversion = GenerateNumericStringConversion(part, GenerateExpression(part.Left));
+                    sb.AppendLine($"{indent}auto {temporaryName} = {conversion};");
                     sb.AppendLine($"{indent}{name} += PumaType::String({temporaryName}.c_str(), (size_t){temporaryName}.size());");
                 }
                 else
@@ -1796,9 +1806,9 @@ namespace Puma
             }
         }
 
-        private static bool ContainsExpressionKind(ExpressionNode? expression, ExpressionKind kind) => expression != null
-            && (expression.Kind == kind || ContainsExpressionKind(expression.Left, kind)
-                || ContainsExpressionKind(expression.Right, kind) || expression.Arguments.Any(argument => ContainsExpressionKind(argument, kind)));
+        private static bool ContainsExpression(ExpressionNode? expression, Func<ExpressionNode, bool> predicate) => expression != null
+            && (predicate(expression) || ContainsExpression(expression.Left, predicate)
+                || ContainsExpression(expression.Right, predicate) || expression.Arguments.Any(argument => ContainsExpression(argument, predicate)));
 
         private static void BindInterpolationTypes(IEnumerable<Node> nodes, Dictionary<string, string> inheritedTypes)
         {

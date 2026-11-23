@@ -1,0 +1,35 @@
+start
+	integerValue = 42
+	floatValue = 12.375
+
+	WriteLn("Default interpolation: integer=[{integerValue}] float=[{floatValue}]")
+
+	WriteLn("Integer formats (42):")
+	WriteLn("  d (decimal)     = [{integerValue:d}]")
+	WriteLn("  b (binary)      = [{integerValue:b}]")
+	WriteLn("  B (binary)      = [{integerValue:B}]")
+	WriteLn("  o (octal)       = [{integerValue:o}]")
+	WriteLn("  x (hexadecimal) = [{integerValue:x}]")
+	WriteLn("  X (hexadecimal) = [{integerValue:X}]")
+
+	WriteLn("Floating-point formats (12.375):")
+	WriteLn("  a (hexadecimal) = [{floatValue:a}]")
+	WriteLn("  A (hexadecimal) = [{floatValue:A}]")
+	WriteLn("  e (scientific)  = [{floatValue:e}]")
+	WriteLn("  E (scientific)  = [{floatValue:E}]")
+	WriteLn("  f (fixed-point) = [{floatValue:f}]")
+	WriteLn("  F (fixed-point) = [{floatValue:F}]")
+	WriteLn("  g (general)     = [{floatValue:g}]")
+	WriteLn("  G (general)     = [{floatValue:G}]")
+
+	WriteLn("Width, padding, and precision (brackets show field boundaries):")
+	WriteLn("  8d (width 8)                     = [{integerValue:8d}]")
+	WriteLn("  08d (width 8, zero-padded)        = [{integerValue:08d}]")
+	WriteLn("  08X (hexadecimal, zero-padded)    = [{integerValue:08X}]")
+	WriteLn("  .2f (two fractional digits)      = [{floatValue:.2f}]")
+	WriteLn("  .0f (no fractional digits)        = [{floatValue:.0f}]")
+	WriteLn("  10.2f (width 10, two decimals)   = [{floatValue:10.2f}]")
+	WriteLn("  010.2f (same width, zero-padded) = [{floatValue:010.2f}]")
+	WriteLn("  .3e (scientific precision)       = [{floatValue:.3e}]")
+	WriteLn("  .3g (three significant digits)   = [{floatValue:.3g}]")
+	WriteLn("  .3a (hexadecimal precision)      = [{floatValue:.3a}]")

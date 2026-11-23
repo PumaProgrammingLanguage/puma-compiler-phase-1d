@@ -71,6 +71,7 @@ namespace Puma
     {
         public ExpressionKind Kind { get; set; }
         public string? Value { get; set; }
+        public string? FormatSpecifier { get; set; }
         public ExpressionNode? Left { get; set; }
         public ExpressionNode? Right { get; set; }
         public string? DeclaredType { get; set; }
