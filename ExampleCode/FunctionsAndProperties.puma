@@ -1,0 +1,24 @@
+properties
+	visits = 0
+
+start
+	second = Add(Add(5, 3), 4)
+	visit = RecordVisit()
+	label = Label(second)
+	WriteLn("nested call={second}, visits={visit}")
+	WriteLn(label)
+
+functions
+	Add(baseValue int const, increment int) int
+		return baseValue + increment
+
+	Report(value int = 7)
+		PumaConsole.WriteLn("default argument={value}")
+
+	RecordVisit() int
+		Report()
+		visits += 1
+		return visits
+
+	Label(value int) str
+		return "Value: {value}"

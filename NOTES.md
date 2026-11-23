@@ -2,6 +2,8 @@ General notes
 
 Recent updates
 
+- Expanded `ExampleCode` with seven feature-grouped examples and matching batch files: numeric expressions, control flow, functions and properties, enumerations, text literals, native ranges, and imported value-type methods. The solution builds, and every new batch compiled and ran with the workspace compiler and produced its expected representative output. See `ExampleCode/README.md` for the coverage table and exclusions. No compiler code changed.
+
 - Added `ExampleCode/StringFormatting.puma` and its build batch file for alpha testing. The example prints every currently supported numeric presentation code, along with default interpolation, static width, zero padding, and floating-point precision. The solution built, and the batch file compiled and ran the example successfully with the workspace compiler.
 
 - Added 15 numeric interpolation test cases. Five compare exact generated C++ for supported static width, zero padding, and floating-point precision; ten verify parser diagnostics for unsupported alignment, custom fill, sign controls, alternate-form prefixes, and dynamic width or precision. Compiler behavior is unchanged. The solution builds and all 528 tests passed with no skips.

@@ -1,0 +1,9 @@
+use
+	AlphaCounterBase.h
+
+type
+	AlphaCounter is value
+
+functions
+	Next(number int) int
+		return number + 1

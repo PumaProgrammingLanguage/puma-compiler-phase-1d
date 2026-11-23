@@ -1,0 +1,7 @@
+use
+	AlphaCounter.puma
+
+start
+	counter = AlphaCounter()
+	result = counter.Next(7)
+	WriteLn("Counter method result={result}")

@@ -1,0 +1,27 @@
+# Puma alpha examples
+
+On Windows, use an x64 Visual Studio developer command prompt with the current `puma` compiler on `PATH` and the Puma runtime installed. If `where puma` finds an older compiler, see [Publish and install](../INSTALL.md#publish-and-install).
+
+From this directory, run the matching `.bat` file to build an example, then run its `.exe`. For example:
+
+```cmd
+ControlFlow.bat
+ControlFlow.exe
+```
+
+| Example | Features exercised | Expected result or behavior |
+| --- | --- | --- |
+| `HelloWorld`, `HelloWorld02` | Implicit and explicit `start`, console calls, `use` | Greeting and interactive pause |
+| `Assignments03`–`Assignments05` | Assignment, cast to `flt`, default and formatted interpolation | Prints computed values, then pauses |
+| `String`, `StringFormatting` | String variables and all 14 supported numeric format codes, width, zero padding, precision | Prints strings and labeled numeric output |
+| `NumericExpressions` | Binary and hexadecimal literals, sized numeric types, explicit cast, compound assignment, arithmetic, bitwise and logical operators, conditional expression | Total `50`; ratio before increment `11.25` |
+| `ControlFlow` | `if`/`else`, `while`, `continue`, `break`, `repeat`, `match`/`when` | Total `8`, two repeats, `match: two` |
+| `FunctionsAndProperties` | Module property, constant parameter, default argument in a function body, nested calls, numeric and string returns | Default `7`, nested result `12`, one visit |
+| `Enumerations` | Implicit, explicit, and computed enum values; cast and matching | Numeric values `6` and `10`; status `done` |
+| `TextLiterals` | Character and Unicode escapes, UTF-8 byte count, verbatim strings, explicit `str`, escaped braces | Prints `A` and `€` (three UTF-8 bytes), plus a literal path and braces |
+| `NativeRange` | Importing a bundled C++ header, calling a native function, `for`/`in`, indexing | Second element `5`; sum `16` |
+| `TypeMethods` | Importing a Puma source type, constructing a value type, calling its method | Counter result `8` |
+
+`NativeRange` uses the bundled `NativeRangeData.h`. `TypeMethods.bat` generates `AlphaCounter.cpp` and copies it to `AlphaCounter.h` for the importer. It uses the bundled `AlphaCounterBase.h` because the compiler currently emits `value` as a C++ base class. Both examples use the normal Puma build toolchain and require no additional packages.
+
+This is a native alpha smoke-test collection, not a complete language conformance suite. Records, traits and object ownership, optional values, and the PumaFile API are not demonstrated here. Parser acceptance or generated C++ alone does not count as native coverage.

@@ -1,0 +1,10 @@
+use
+	NativeRangeData.h
+
+start
+	numbers = ExampleNumbers()
+	total = 0
+	for number in numbers
+		total += number
+	second = numbers[1]
+	WriteLn("Native range: second={second}, total={total}")

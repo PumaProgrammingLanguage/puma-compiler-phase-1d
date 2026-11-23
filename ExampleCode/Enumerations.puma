@@ -1,0 +1,23 @@
+enums
+	Status
+		Idle
+		Busy = 5
+		Done
+
+	Limits
+		Minimum = 1 int16
+		Maximum = Minimum + 9
+
+start
+	status = Done
+	statusCode = status int
+	limit = Maximum int
+	WriteLn("implicit enum value={statusCode}, calculated enum value={limit}")
+
+	match status
+		when Idle
+			PumaConsole.WriteLn("Status: idle")
+		when Busy
+			PumaConsole.WriteLn("Status: busy")
+		when Done
+			PumaConsole.WriteLn("Status: done")

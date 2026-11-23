@@ -1,0 +1,26 @@
+start
+	index = 0
+	total = 0
+	while index < 6
+		index += 1
+		if index == 2
+			continue
+		if index == 5
+			break
+		total += index
+
+	if total == 8
+		PumaConsole.WriteLn("while/continue/break: total is 8")
+	else
+		PumaConsole.WriteLn("Unexpected total: {total}")
+
+	repeats = 0
+	repeat repeats < 2
+		repeats += 1
+	WriteLn("repeat: {repeats} iterations")
+
+	match repeats
+		when 1
+			PumaConsole.WriteLn("match: one")
+		when 2
+			PumaConsole.WriteLn("match: two")

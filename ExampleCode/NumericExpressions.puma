@@ -1,0 +1,18 @@
+start
+	hexValue = 0x2A
+	bits = 0b1010 uint8
+	signedValue = -7 int16
+	total = hexValue + bits + signedValue
+	baseRatio = (total flt) / 4.0
+	total += 5
+	scaled = 1.25e+2 flt32
+	mask = (bits << 1) | 1
+	shared = mask & 0b0111
+	changed = mask ^ 0b0011
+	remainder = total % 7
+	inRange = total > 0 and total < 100
+	selected = total if inRange else 0
+
+	WriteLn("total={total}, ratio before increment={baseRatio:.2f}, scaled={scaled:.1f}")
+	WriteLn("shift and OR={mask}, AND={shared}, XOR={changed}, remainder={remainder}")
+	WriteLn("conditional result={selected}")
