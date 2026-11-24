@@ -21,3 +21,4 @@ start
 			PumaConsole.WriteLn("Status: busy")
 		when Done
 			PumaConsole.WriteLn("Status: done")
+	Pause()

@@ -5,7 +5,7 @@ start
 	letter = 'A'
 	currency = '\u20AC'
 	escaped = "line one\nline two"
-	verbatim = "C:\puma\{examples}" vstr
+	verbatim = "C:/puma/{examples}" vstr
 	explicitString = "explicit string" str
 	byteCount = currency.GetCharSize()
 
@@ -13,4 +13,5 @@ start
 	WriteLn(escaped)
 	WriteLn(verbatim)
 	WriteLn(explicitString)
-	PumaConsole.WriteLn("Escaped braces: {{example}}")
+	WriteLn("Escaped braces: {{example}}")
+	Pause()

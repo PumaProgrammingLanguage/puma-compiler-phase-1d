@@ -15,8 +15,13 @@ start
 		PumaConsole.WriteLn("Unexpected total: {total}")
 
 	repeats = 0
-	repeat repeats < 2
+	loop
 		repeats += 1
+		if repeats < 2
+			continue
+		PumaConsole.WriteLn("loop: {repeats} iterations")
+		break
+	repeat repeats < 2
 	WriteLn("repeat: {repeats} iterations")
 
 	match repeats
@@ -24,3 +29,4 @@ start
 			PumaConsole.WriteLn("match: one")
 		when 2
 			PumaConsole.WriteLn("match: two")
+	Pause()

@@ -8,3 +8,4 @@ start
 		total += number
 	second = numbers[1]
 	WriteLn("Native range: second={second}, total={total}")
+	Pause()

@@ -1,8 +1,8 @@
 use
-	AlphaCounterBase.h
+	Value.h
 
 type
-	AlphaCounter is value
+	Counter is value
 
 functions
 	Next(number int) int

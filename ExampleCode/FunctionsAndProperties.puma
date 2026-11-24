@@ -7,6 +7,7 @@ start
 	label = Label(second)
 	WriteLn("nested call={second}, visits={visit}")
 	WriteLn(label)
+	Pause()
 
 functions
 	Add(baseValue int const, increment int) int
