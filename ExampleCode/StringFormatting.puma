@@ -33,3 +33,4 @@ start
 	WriteLn("  .3e (scientific precision)       = [{floatValue:.3e}]")
 	WriteLn("  .3g (three significant digits)   = [{floatValue:.3g}]")
 	WriteLn("  .3a (hexadecimal precision)      = [{floatValue:.3a}]")
+	Pause()
