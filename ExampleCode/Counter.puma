@@ -1,6 +1,3 @@
-use
-	Value.h
-
 type
 	Counter is value
 

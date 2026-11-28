@@ -68,6 +68,55 @@ class Values : public object
         }
 
         [TestMethod]
+        public void ValueTypeProperties_PreserveProtectedAndPublicAccess()
+        {
+            const string source =
+@"type
+    Values is value
+
+properties
+    hidden = 1
+    secret = 2 private
+    visible = 3 public
+
+functions
+    Hide() private int
+        return hidden
+
+    Show() int
+        return visible
+";
+            const string expected =
+@"#include <cstdint>
+
+struct Values
+{
+    // properties
+    protected:
+    auto hidden = (int64_t)1;
+    auto secret = (int64_t)2;
+    // properties
+    public:
+    auto visible = (int64_t)3;
+
+    // functions
+    protected:
+    int64_t Hide()
+    {
+        return hidden;
+    }
+    // functions
+    public:
+    int64_t Show()
+    {
+        return visible;
+    }
+};";
+            var ast = new Parser().Parse(new Lexer().Tokenize(source));
+            Assert.AreEqual(expected.Replace("\r\n", "\n"), new Codegen().Generate(ast).Replace("\r\n", "\n").Trim());
+        }
+
+        [TestMethod]
         public void PropertyAstChange_UpdatesTypeAndDependencies()
         {
             const string source = "properties\n    value = 1 int16\n";

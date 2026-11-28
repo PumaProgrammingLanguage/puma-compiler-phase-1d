@@ -1,1 +1,1 @@
-﻿puma Counter.puma -o Counter.exe
+﻿puma Counter.puma -emit-c

@@ -1181,10 +1181,12 @@ namespace Puma
             foreach (var node in typeDeclarations.Where(n => GetTypeDeclarationKind(n) == "type"))
             {
                 var name = ToCppQualifiedName(GetTypeDeclarationName(node)) ?? "Type";
+                var baseTypeName = GetTypeBaseTypeName(node);
+                var isValueType = baseTypeName == "value";
                 var bases = new List<string>();
-                if (!string.IsNullOrWhiteSpace(GetTypeBaseTypeName(node)))
+                if (!isValueType && !string.IsNullOrWhiteSpace(baseTypeName))
                 {
-                    var baseName = ToCppQualifiedName(GetTypeBaseTypeName(node));
+                    var baseName = ToCppQualifiedName(baseTypeName);
                     if (!(string.Equals(baseName, "object", StringComparison.OrdinalIgnoreCase) && GetTypeTraitNames(node).Count > 0))
                     {
                         bases.Add($"public {baseName}");
@@ -1197,18 +1199,21 @@ namespace Puma
                 }
 
                 var inheritance = bases.Count > 0 ? $" : {string.Join(", ", bases)}" : string.Empty;
-                sb.AppendLine($"class {name}{inheritance}");
+                sb.AppendLine($"{(isValueType ? "struct" : "class")} {name}{inheritance}");
                 sb.AppendLine("{");
                 if (initializeStatements.Count > 0)
                 {
-                    sb.AppendLine("public:");
+                    if (!isValueType)
+                    {
+                        sb.AppendLine("public:");
+                    }
                     sb.AppendLine($"    {name}()");
                     sb.AppendLine("    {");
                     EmitStatementsWithLocalDeclarations(initializeStatements, sb, "        ", new HashSet<string?>(StringComparer.Ordinal), ast);
                     sb.AppendLine("    }");
                 }
-                EmitTypeProperties(node, sb, "    ", ast);
-                EmitTypeFunctions(node, sb, "    ");
+                var endsWithProtectedProperties = EmitTypeProperties(node, sb, "    ", ast);
+                EmitTypeFunctions(node, sb, "    ", hasPublicAccess: isValueType && !endsWithProtectedProperties);
                 sb.AppendLine("};");
                 sb.AppendLine();
             }
@@ -1346,7 +1351,7 @@ namespace Puma
             }
         }
 
-        private static void EmitTypeProperties(Node node, StringBuilder sb, string indent, List<Node> ast)
+        private static bool EmitTypeProperties(Node node, StringBuilder sb, string indent, List<Node> ast)
         {
             var protectedProperties = new List<Node>();
             var publicProperties = new List<Node>();
@@ -1372,6 +1377,8 @@ namespace Puma
             {
                 sb.AppendLine();
             }
+
+            return protectedProperties.Count > 0 && publicProperties.Count == 0;
         }
 
         private static void EmitPropertiesForAccess(List<Node> properties, string access, StringBuilder sb, string indent, IEnumerable<Node> declarations)
@@ -1391,7 +1398,7 @@ namespace Puma
             }
         }
 
-        private static void EmitTypeFunctions(Node node, StringBuilder sb, string indent)
+        private static void EmitTypeFunctions(Node node, StringBuilder sb, string indent, bool hasPublicAccess = false)
         {
             var protectedFunctions = new List<Node>();
             var publicFunctions = new List<Node>();
@@ -1410,10 +1417,10 @@ namespace Puma
             }
 
             EmitFunctionsForAccess(protectedFunctions, "protected", sb, indent);
-            EmitFunctionsForAccess(publicFunctions, "public", sb, indent);
+            EmitFunctionsForAccess(publicFunctions, "public", sb, indent, emitAccessLabel: !hasPublicAccess || protectedFunctions.Count > 0);
         }
 
-        private static void EmitFunctionsForAccess(List<Node> functions, string access, StringBuilder sb, string indent)
+        private static void EmitFunctionsForAccess(List<Node> functions, string access, StringBuilder sb, string indent, bool emitAccessLabel = true)
         {
             if (functions.Count == 0)
             {
@@ -1421,7 +1428,10 @@ namespace Puma
             }
 
             sb.AppendLine($"{indent}// functions");
-            sb.AppendLine($"{indent}{access}:");
+            if (emitAccessLabel)
+            {
+                sb.AppendLine($"{indent}{access}:");
+            }
 
             foreach (var function in functions)
             {

@@ -1681,6 +1681,36 @@ int main()
         }
 
         [TestMethod]
+        public void TypeCounter_ValueDefinition_EmitsExactCppOutput()
+        {
+            const string src =
+@"type
+        Counter is value
+
+functions
+        Next(number int) int
+                return number + 1
+";
+
+            const string expected =
+@"#include <cstdint>
+
+struct Counter
+{
+    // functions
+    int64_t Next(int64_t number)
+    {
+        return number + 1;
+    }
+};";
+
+            var ast = new Puma.Parser().Parse(new Puma.Lexer().Tokenize(src));
+            var generated = new Puma.Codegen().Generate(ast);
+
+            Assert.AreEqual(Normalize(expected), Normalize(generated).TrimEnd());
+        }
+
+        [TestMethod]
         public void TypeShape_ObjectDefinition_LexerParserCodegen_AreConsistent()
         {
             const string src =
