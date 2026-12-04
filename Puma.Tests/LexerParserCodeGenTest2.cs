@@ -258,6 +258,86 @@ int main()
             }
         }
 
+        [TestMethod]
+        public async Task CliCounter_GeneratedHeaderSupportsSeparateCppConsumer()
+        {
+            const string source = """
+                type
+                        Counter is value
+
+                functions
+                        Next(number int) int
+                                return number + 1
+                """;
+            const string consumer = """
+                #include "Counter.hpp"
+
+                int main()
+                {
+                    Counter counter;
+                    return counter.Next(41) == 42 ? 0 : 1;
+                }
+                """;
+            var directory = Directory.CreateTempSubdirectory("PumaCounterConsumer-");
+            try
+            {
+                var sourcePath = Path.Combine(directory.FullName, "Counter.puma");
+                File.WriteAllText(sourcePath, source);
+                File.WriteAllText(Path.Combine(directory.FullName, "consumer.cpp"), consumer);
+
+                var puma = CreatePumaProcess(sourcePath, "-c", "-o", "Counter.obj");
+                puma.WorkingDirectory = directory.FullName;
+                await AssertProcessSucceedsAsync(puma);
+
+                var clang = Environment.GetEnvironmentVariable("PUMA_CLANGXX");
+                if (string.IsNullOrWhiteSpace(clang))
+                {
+                    var installedClang = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "LLVM", "bin", "clang++.exe");
+                    clang = File.Exists(installedClang) ? installedClang : "clang++";
+                }
+
+                var compile = CreateProcess(clang, "-std=c++20", "--target=x86_64-pc-windows-msvc", "-fms-runtime-lib=dll",
+                    "-c", "consumer.cpp", "-o", "consumer.obj");
+                ConfigureX64LibraryPath(compile);
+                await AssertProcessSucceedsAsync(compile);
+
+                var link = CreateProcess(clang, "--target=x86_64-pc-windows-msvc", "-fms-runtime-lib=dll",
+                    "consumer.obj", "Counter.obj", "-o", "consumer.exe");
+                ConfigureX64LibraryPath(link);
+                await AssertProcessSucceedsAsync(link);
+                await AssertProcessSucceedsAsync(CreateProcess(Path.Combine(directory.FullName, "consumer.exe")));
+            }
+            finally
+            {
+                directory.Delete(recursive: true);
+            }
+
+            ProcessStartInfo CreateProcess(string fileName, params string[] arguments)
+            {
+                var startInfo = new ProcessStartInfo
+                {
+                    FileName = fileName,
+                    WorkingDirectory = directory.FullName,
+                    RedirectStandardError = true,
+                    RedirectStandardOutput = true,
+                    UseShellExecute = false
+                };
+                foreach (var argument in arguments) startInfo.ArgumentList.Add(argument);
+                return startInfo;
+            }
+
+            static async Task AssertProcessSucceedsAsync(ProcessStartInfo startInfo)
+            {
+                using var process = Process.Start(startInfo);
+                Assert.IsNotNull(process);
+                var output = process.StandardOutput.ReadToEndAsync();
+                var error = process.StandardError.ReadToEndAsync();
+                await process.WaitForExitAsync();
+                Assert.AreEqual(0, process.ExitCode,
+                    $"{startInfo.FileName} {string.Join(' ', startInfo.ArgumentList)}\n{await output}\n{await error}");
+            }
+        }
+
         [DataTestMethod]
         [DataRow(true)]
         [DataRow(false)]

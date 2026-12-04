@@ -2,6 +2,8 @@ General notes
 
 Recent updates
 
+- Completed task 6 of [paired C++ header and source generation](doc/CppHeaderGeneration.md): added a native regression that compiles the generated `Counter.cpp` and a separate consumer including only `Counter.hpp`, links their objects, and checks that `Next(41)` returns `42`. The solution builds and all 536 tests pass with no skips. All six checklist tasks are complete.
+
 - Completed task 5 of [paired C++ header and source generation](doc/CppHeaderGeneration.md): the original `Counter` fixture now checks both generated files. Added exact-output regressions for an initialize-only module with no `main` and for mixed Puma `.hpp` and explicit native `.h` imports. The solution builds and all 535 tests pass with no skips. Separate C++ consumer validation is pending.
 
 - Completed task 4 of [paired C++ header and source generation](doc/CppHeaderGeneration.md): resolved Puma imports and the direct `.puma` codegen fallback now use `.hpp` paths. Updated the corresponding compiler and CLI fixtures without changing explicit native header imports. The solution builds and all 533 tests pass with no skips.

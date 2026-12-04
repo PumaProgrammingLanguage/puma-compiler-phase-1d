@@ -15,8 +15,8 @@ Both normal and emit-only modes write the pair. Resolved Puma imports refer to g
 3. [x] Update `Program.cs` to write both sibling files through a shared path in normal and emit-only modes. Pass only the `.cpp` to Clang.
 4. [x] Update `PumaImportResolver.cs` and the `.puma` include fallback in `Codegen.cs` to emit `.hpp` paths instead of `.h`. Leave explicit native includes unchanged.
 5. [x] Add or update compiler unit tests. Use the existing `Counter` Puma fixture and compare both generated files against exact expected C++ text. Cover Puma imports, unchanged native includes, start-only and initialize-only output, and emit-only mode writing both artifacts.
-6. [ ] Compile a separate C++ consumer that includes only `Counter.hpp` and links against `Counter.cpp`. Run the full unit-test suite and record the results in `NOTES.md`.
+6. [x] Compile a separate C++ consumer that includes only `Counter.hpp` and links against `Counter.cpp`. Run the full unit-test suite and record the results in `NOTES.md`.
 
 ## Status
 
-Tasks 1–5 are complete. Exact-output tests cover the original `Counter` fixture, Puma and native imports, and start-only and initialize-only output. CLI tests verify that `-emit-c` writes both files and that normal mode passes only the generated `.cpp` to Clang. The solution builds and all 535 compiler tests pass. Task 6, compiling and linking a separate C++ consumer, is pending.
+All six tasks are complete. Exact-output tests cover the original `Counter` fixture, Puma and native imports, and start-only and initialize-only output. CLI tests verify that `-emit-c` writes both files and that normal mode passes only the generated `.cpp` to Clang. A separate C++ consumer that includes only `Counter.hpp` compiles, links against the object built from `Counter.cpp`, and runs successfully. The solution builds and all 536 compiler tests pass with no skips.
