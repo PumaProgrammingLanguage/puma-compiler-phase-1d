@@ -1908,7 +1908,7 @@ start
 ";
 
             var expected =
-@"#include ""PumaObjectSourceFile.h""
+@"#include ""PumaObjectSourceFile.hpp""
 
 auto a = new Shape();
 auto b = new Shape();
@@ -1955,7 +1955,7 @@ start
 ";
 
             var expected =
-@"#include ""PumaObjectSourceFile.h""
+@"#include ""PumaObjectSourceFile.hpp""
 
 auto a = new Shape();
 auto b = new Shape();
@@ -2027,7 +2027,7 @@ start
 ";
 
             var expected =
-@"#include ""PumaObjectSourceFile.h""
+@"#include ""PumaObjectSourceFile.hpp""
 
 auto b = new Shape();
 
@@ -2068,7 +2068,7 @@ start
 ";
 
             var expected =
-@"#include ""PumaObjectSourceFile.h""
+@"#include ""PumaObjectSourceFile.hpp""
 
 auto a = new Shape();
 
@@ -2109,7 +2109,7 @@ start
 ";
 
             var expected =
-@"#include ""PumaObjectSourceFile.h""
+@"#include ""PumaObjectSourceFile.hpp""
 
 auto b = new Shape();
 
@@ -2151,7 +2151,7 @@ functions
 ";
 
             var expected =
-@"#include ""PumaObjectSourceFile.h""
+@"#include ""PumaObjectSourceFile.hpp""
 
 // functions
 Shape MakeShape(void)
@@ -2193,7 +2193,7 @@ start
 ";
 
             var expected =
-@"#include ""PumaObjectSourceFile.h""
+@"#include ""PumaObjectSourceFile.hpp""
 
 // start
 int main()
@@ -2233,7 +2233,7 @@ start
 ";
 
             var expected =
-@"#include ""PumaObjectSourceFile.h""
+@"#include ""PumaObjectSourceFile.hpp""
 
 auto b = new Shape();
 

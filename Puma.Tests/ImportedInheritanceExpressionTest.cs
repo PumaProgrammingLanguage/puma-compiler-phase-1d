@@ -25,8 +25,8 @@ namespace test
     public class ImportedInheritanceExpressionTest
     {
         private const string Source = "use\n    child.puma\nproperties\n    value = Child()\nstart\n";
-        private const string ValueCpp = "#include \"child.h\"\n\nauto value = Child();\n\n// start\nint main()\n{\n    return 0;\n}";
-        private const string ObjectCpp = "#include \"child.h\"\n\nauto value = new Child();\n\n// start\nint main()\n{\n    delete value;\n    return 0;\n}";
+        private const string ValueCpp = "#include \"child.hpp\"\n\nauto value = Child();\n\n// start\nint main()\n{\n    return 0;\n}";
+        private const string ObjectCpp = "#include \"child.hpp\"\n\nauto value = new Child();\n\n// start\nint main()\n{\n    delete value;\n    return 0;\n}";
         private const string ChildSource = "use\n    base.puma\ntype\n    Child is Base\n";
         private const string FileCycleMessage = "Line 2, column 5: Unable to resolve Puma import 'a.puma': Line 2, column 5: Unable to resolve Puma import 'b.puma': Line 2, column 5: Cyclic Puma import: a.puma -> b.puma -> a.puma.";
 
@@ -70,7 +70,7 @@ namespace test
                 WriteFile(directory, "Acme/Parent.puma", "type\n    Acme.Parent is value\n");
                 WriteFile(directory, "Child.puma", $"use\n    Acme.Parent as P\ntype\n    Child is {baseName}\n");
                 var result = Generate(directory, "use\n    Child as C\nproperties\n    value = C()\nstart\n");
-                const string expected = "#include \"Child.h\"\n\nauto value = Child();\n\n// start\nint main()\n{\n    return 0;\n}";
+                const string expected = "#include \"Child.hpp\"\n\nauto value = Child();\n\n// start\nint main()\n{\n    return 0;\n}";
                 Assert.AreEqual(2, result.Symbols.Count);
                 Assert.IsTrue(result.Symbols.All(symbol => symbol.Kind == ExternalSymbolKind.ValueType));
                 CollectionAssert.AreEquivalent(new[] { "Child", "C" }, result.Symbols.Select(symbol => symbol.Name).ToArray());
@@ -90,7 +90,7 @@ namespace test
                 WriteFile(directory, "right.puma", "use\n    base.puma\ntype\n    Right is Base\n");
                 var imports = reverse ? "    right.puma\n    left.puma\n" : "    left.puma\n    right.puma\n";
                 var result = Generate(directory, $"use\n{imports}properties\n    first = Left()\n    second = Right()\nstart\n");
-                const string expected = "#include \"left.h\"\n#include \"right.h\"\n\nauto first = Left();\nauto second = Right();\n\n// start\nint main()\n{\n    return 0;\n}";
+                const string expected = "#include \"left.hpp\"\n#include \"right.hpp\"\n\nauto first = Left();\nauto second = Right();\n\n// start\nint main()\n{\n    return 0;\n}";
                 Assert.AreEqual(2, result.Symbols.Count);
                 Assert.IsTrue(result.Symbols.All(symbol => symbol.Kind == ExternalSymbolKind.ValueType));
                 Assert.AreEqual(expected, result.Code);
@@ -107,7 +107,7 @@ namespace test
                 WriteFile(directory, "first/child.puma", "use\n    base.puma\ntype\n    First is Base\n");
                 WriteFile(directory, "second/child.puma", "use\n    base.puma\ntype\n    Second is Base\n");
                 var result = Generate(directory, "use\n    first/child.puma\n    second/child.puma\nproperties\n    first = First()\n    second = Second()\nstart\n");
-                const string expected = "#include \"first/child.h\"\n#include \"second/child.h\"\n\nauto first = First();\nauto second = new Second();\n\n// start\nint main()\n{\n    delete second;\n    return 0;\n}";
+                const string expected = "#include \"first/child.hpp\"\n#include \"second/child.hpp\"\n\nauto first = First();\nauto second = new Second();\n\n// start\nint main()\n{\n    delete second;\n    return 0;\n}";
                 Assert.AreEqual(2, result.Symbols.Count);
                 Assert.AreEqual(ExternalSymbolKind.ValueType, result.Symbols.Single(symbol => symbol.Name == "First").Kind);
                 Assert.AreEqual(ExternalSymbolKind.Type, result.Symbols.Single(symbol => symbol.Name == "Second").Kind);
@@ -271,11 +271,11 @@ namespace test
             {
                 WriteFile(directory, "base.puma", "type\n    Base is value\n");
                 WriteFile(directory, "child.puma", ChildSource);
-                WriteFile(directory, "child.h", "struct Base {};\nstruct Child : Base {};\n");
+                WriteFile(directory, "child.hpp", "struct Base {};\nstruct Child : Base {};\n");
                 WriteFile(directory, "main.puma", Source);
                 var result = RunCli(directory, emitOnly);
                 Assert.AreEqual(0, result.ExitCode, result.Error);
-                const string expected = "#include \"main.hpp\"\n\n#include \"child.h\"\n\nstatic decltype(Child()) value = Child();\n\n// start\nint main()\n{\n    return 0;\n}";
+                const string expected = "#include \"main.hpp\"\n\n#include \"child.hpp\"\n\nstatic decltype(Child()) value = Child();\n\n// start\nint main()\n{\n    return 0;\n}";
                 Assert.AreEqual(expected, Normalize(File.ReadAllText(Path.Combine(directory, "main.cpp"))));
                 if (!emitOnly)
                 {

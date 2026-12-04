@@ -24,12 +24,12 @@ namespace test
     [TestClass]
     public class PumaImportExpressionTest
     {
-        private const string CountCpp = "#include \"library.h\"\n\nauto value = Count();\n\n// start\nint main()\n{\n    return 0;\n}";
+        private const string CountCpp = "#include \"library.hpp\"\n\nauto value = Count();\n\n// start\nint main()\n{\n    return 0;\n}";
 
         [DataTestMethod]
         [DataRow("functions\n    Count() double\n        return 1.25\n", "Count", 1, CountCpp)]
-        [DataRow("type\n    widget is object\n", "widget", 0, "#include \"library.h\"\n\nauto value = new widget();\n\n// start\nint main()\n{\n    delete value;\n    return 0;\n}")]
-        [DataRow("type\n    Number is value\n", "Number", 2, "#include \"library.h\"\n\nauto value = Number();\n\n// start\nint main()\n{\n    return 0;\n}")]
+        [DataRow("type\n    widget is object\n", "widget", 0, "#include \"library.hpp\"\n\nauto value = new widget();\n\n// start\nint main()\n{\n    delete value;\n    return 0;\n}")]
+        [DataRow("type\n    Number is value\n", "Number", 2, "#include \"library.hpp\"\n\nauto value = Number();\n\n// start\nint main()\n{\n    return 0;\n}")]
         public void ImportedDeclaration_ControlsExactOutput(string librarySource, string name, int kind, string expected)
         {
             InDirectory(directory =>
@@ -45,8 +45,8 @@ namespace test
         }
 
         [DataTestMethod]
-        [DataRow(" own", true, "#include \"library.h\"\n\nauto value = Fetch();\n\n// start\nint main()\n{\n    delete value;\n    return 0;\n}")]
-        [DataRow("", false, "#include \"library.h\"\n\nauto value = Fetch();\n\n// start\nint main()\n{\n    return 0;\n}")]
+        [DataRow(" own", true, "#include \"library.hpp\"\n\nauto value = Fetch();\n\n// start\nint main()\n{\n    delete value;\n    return 0;\n}")]
+        [DataRow("", false, "#include \"library.hpp\"\n\nauto value = Fetch();\n\n// start\nint main()\n{\n    return 0;\n}")]
         public void ImportedFunctionOwnership_UsesExplicitModifierNotBodyInference(string modifier, bool owned, string expected)
         {
             InDirectory(directory =>
@@ -67,7 +67,7 @@ namespace test
                 Directory.CreateDirectory(Path.Combine(directory, "sub"));
                 File.WriteAllText(Path.Combine(directory, "sub", "library.puma"), "functions\n    Count() double\n        return 1.25\n");
                 var ast = Parse("use\n    sub/library.puma\nproperties\n    value = Count()\nstart\n");
-                const string expected = "#include \"sub/library.h\"\n\nauto value = Count();\n\n// start\nint main()\n{\n    return 0;\n}";
+                const string expected = "#include \"sub/library.hpp\"\n\nauto value = Count();\n\n// start\nint main()\n{\n    return 0;\n}";
                 var symbols = new PumaImportResolver().Resolve(ast, Path.Combine(directory, "main.puma"));
                 Assert.AreEqual(expected, Normalize(new Codegen().Generate(ast, symbols)));
             });
@@ -80,7 +80,7 @@ namespace test
             {
                 File.WriteAllText(Path.Combine(directory, "library.puma"), "functions\n    Count() double\n        return 1.25\n");
                 var ast = Parse("use\n    library.puma\n    ./library.puma\nproperties\n    value = Count()\nstart\n");
-                const string expected = "#include \"./library.h\"\n#include \"library.h\"\n\nauto value = Count();\n\n// start\nint main()\n{\n    return 0;\n}";
+                const string expected = "#include \"./library.hpp\"\n#include \"library.hpp\"\n\nauto value = Count();\n\n// start\nint main()\n{\n    return 0;\n}";
                 var symbols = new PumaImportResolver().Resolve(ast, Path.Combine(directory, "main.puma"));
                 Assert.AreEqual(1, symbols.Count);
                 Assert.AreEqual(expected, Normalize(new Codegen().Generate(ast, symbols)));
@@ -112,7 +112,7 @@ namespace test
                 var symbols = new PumaImportResolver().Resolve(ast, Path.Combine(directory, "main.puma"));
                 Assert.AreEqual("widget", symbols.Single().Name);
                 Assert.AreEqual((ExternalSymbolKind)expectedKind, symbols.Single().Kind);
-                const string expected = "#include \"library.h\"\n\n// start\nint main()\n{\n    return 0;\n}";
+                const string expected = "#include \"library.hpp\"\n\n// start\nint main()\n{\n    return 0;\n}";
                 Assert.AreEqual(expected, Normalize(new Codegen().Generate(ast, symbols)));
             });
         }
@@ -140,7 +140,7 @@ namespace test
             {
                 File.WriteAllText(Path.Combine(directory, "library.puma"), "module\n    Feature\n");
                 var ast = Parse("use\n    library.puma\nstart\n    value = Feature()\nfunctions\n    Feature() double\n        return 1.25\n");
-                const string expected = "#include \"library.h\"\n\n// functions\ndouble Feature(void)\n{\n    return 1.25;\n}\n\n// start\nint main()\n{\n    auto value = Feature();\n\n    return 0;\n}";
+                const string expected = "#include \"library.hpp\"\n\n// functions\ndouble Feature(void)\n{\n    return 1.25;\n}\n\n// start\nint main()\n{\n    auto value = Feature();\n\n    return 0;\n}";
                 var symbols = new PumaImportResolver().Resolve(ast, Path.Combine(directory, "main.puma"));
                 Assert.AreEqual(expected, Normalize(new Codegen().Generate(ast, symbols)));
             });
@@ -224,7 +224,7 @@ namespace test
                 Assert.AreEqual(CountCpp, Normalize(codegen.Generate(ast, resolver.Resolve(ast, path))));
                 ast.OfType<UseStatementAstNode>().Single().Target = "types.puma";
                 ast.OfType<PropertyDeclarationAstNode>().Single().PropertyValueExpression!.Left!.Value = "widget";
-                const string expected = "#include \"types.h\"\n\nauto value = new widget();\n\n// start\nint main()\n{\n    delete value;\n    return 0;\n}";
+                const string expected = "#include \"types.hpp\"\n\nauto value = new widget();\n\n// start\nint main()\n{\n    delete value;\n    return 0;\n}";
                 Assert.AreEqual(expected, Normalize(codegen.Generate(ast, resolver.Resolve(ast, path))));
             });
         }
@@ -241,7 +241,7 @@ namespace test
                 File.WriteAllText(Path.Combine(directory, "library.puma"), "functions\n    Count() double\n        return 1.25\n");
                 Assert.AreEqual(CountCpp, Normalize(new Codegen().Generate(ast, resolver.Resolve(ast, path))));
                 File.WriteAllText(Path.Combine(directory, "library.puma"), "type\n    Count is object\n");
-                const string expected = "#include \"library.h\"\n\nauto value = new Count();\n\n// start\nint main()\n{\n    delete value;\n    return 0;\n}";
+                const string expected = "#include \"library.hpp\"\n\nauto value = new Count();\n\n// start\nint main()\n{\n    delete value;\n    return 0;\n}";
                 Assert.AreEqual(expected, Normalize(new Codegen().Generate(ast, resolver.Resolve(ast, path))));
             });
         }
@@ -253,7 +253,7 @@ namespace test
             var imports = ast.OfType<UseStatementAstNode>().ToArray();
             Assert.AreEqual(new SourceSpan(2, 5, 2, 17), imports[0].SourceSpan);
             Assert.AreEqual(new SourceSpan(3, 5, 3, 15), imports[1].SourceSpan);
-            const string expected = "#include \"library.h\"\n#include <Tools>\n\n// start\nint main()\n{\n    return 0;\n}";
+            const string expected = "#include \"library.hpp\"\n#include <Tools>\n\n// start\nint main()\n{\n    return 0;\n}";
             Assert.AreEqual(expected, Normalize(new Codegen().Generate(ast)));
         }
 
@@ -267,7 +267,7 @@ namespace test
                 File.WriteAllText(sourcePath, "use\n    library.puma\nproperties\n    value = Count()\nstart\n");
                 var result = RunCli(sourcePath);
                 Assert.AreEqual(0, result.ExitCode, result.Error);
-                const string expected = "#include \"main.hpp\"\n\n#include \"library.h\"\n\nstatic decltype(Count()) value = Count();\n\n// start\nint main()\n{\n    return 0;\n}";
+                const string expected = "#include \"main.hpp\"\n\n#include \"library.hpp\"\n\nstatic decltype(Count()) value = Count();\n\n// start\nint main()\n{\n    return 0;\n}";
                 Assert.AreEqual(expected, Normalize(File.ReadAllText(Path.ChangeExtension(sourcePath, ".cpp"))));
             });
         }

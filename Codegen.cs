@@ -690,7 +690,7 @@ namespace Puma
                 var includeTarget = target;
                 if (includeTarget.EndsWith(".puma", StringComparison.OrdinalIgnoreCase))
                 {
-                    includeTarget = includeTarget[..^5] + ".h";
+                    includeTarget = Path.ChangeExtension(includeTarget, ".hpp");
                 }
 
                 return $"\"{includeTarget}\"";

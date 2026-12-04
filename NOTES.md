@@ -2,6 +2,8 @@ General notes
 
 Recent updates
 
+- Completed task 4 of [paired C++ header and source generation](doc/CppHeaderGeneration.md): resolved Puma imports and the direct `.puma` codegen fallback now use `.hpp` paths. Updated the corresponding compiler and CLI fixtures without changing explicit native header imports. The solution builds and all 533 tests pass with no skips.
+
 - Completed task 3 of [paired C++ header and source generation](doc/CppHeaderGeneration.md): normal and `-emit-c` invocations now write sibling `.hpp` and `.cpp` files through one path. Updated CLI tests to verify both artifacts, that emit-only mode skips Clang, and that normal mode passes only the generated `.cpp` to Clang. The solution builds and all 533 tests pass. Puma import paths are unchanged pending task 4.
 
 - Completed task 2 of [paired C++ header and source generation](doc/CppHeaderGeneration.md): added opt-in AST-based emission of a guarded header and a matching translation unit with out-of-line definitions. Added three exact-output compiler tests covering method defaults, constructor defaults and visibility, and start-only output. The solution builds and all 533 tests pass. CLI file writing and native compile/link validation are pending.

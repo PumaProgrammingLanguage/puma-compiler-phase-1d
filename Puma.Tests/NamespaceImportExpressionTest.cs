@@ -25,7 +25,7 @@ namespace test
     public class NamespaceImportExpressionTest
     {
         private const string ModuleSource = "module\n    Acme.Tools\nfunctions\n    Count() int32\n        return 1 int32\n";
-        private const string CountCpp = "#include \"Acme/Tools.h\"\n\nauto value = Acme::Tools::Count();\n\n// start\nint main()\n{\n    return 0;\n}";
+        private const string CountCpp = "#include \"Acme/Tools.hpp\"\n\nauto value = Acme::Tools::Count();\n\n// start\nint main()\n{\n    return 0;\n}";
         private const string ModuleCpp = "#include <cstdint>\n\nnamespace Acme::Tools\n{\n    // functions\n    int32_t Count(void)\n    {\n        return (int32_t)1;\n    }\n}";
 
         [DataTestMethod]
@@ -40,7 +40,7 @@ namespace test
                 var symbols = new PumaImportResolver().Resolve(ast, Path.Combine(directory, "main.puma"));
                 Assert.AreEqual(CountCpp, Normalize(new Codegen().Generate(ast, symbols)));
                 Assert.AreEqual("Acme::Tools::Count", ast.OfType<PropertyDeclarationAstNode>().Single().PropertyValueExpression?.Left?.ResolvedExternalSymbol?.CppName);
-                Assert.AreEqual("Acme/Tools.h", ast.OfType<UseStatementAstNode>().Single().ResolvedImport?.Header);
+                Assert.AreEqual("Acme/Tools.hpp", ast.OfType<UseStatementAstNode>().Single().ResolvedImport?.Header);
             });
         }
 
@@ -57,7 +57,7 @@ namespace test
             {
                 WriteModule(directory, "Acme.Tools", ModuleSource);
                 var ast = Parse("use\n    Acme.Tools as T\n    Acme.Tools as U\nproperties\n    first = T.Count()\n    second = U.Count()\nstart\n");
-                const string expected = "#include \"Acme/Tools.h\"\n\nauto first = Acme::Tools::Count();\nauto second = Acme::Tools::Count();\n\n// start\nint main()\n{\n    return 0;\n}";
+                const string expected = "#include \"Acme/Tools.hpp\"\n\nauto first = Acme::Tools::Count();\nauto second = Acme::Tools::Count();\n\n// start\nint main()\n{\n    return 0;\n}";
                 var symbols = new PumaImportResolver().Resolve(ast, Path.Combine(directory, "main.puma"));
                 Assert.AreEqual(6, symbols.Count);
                 Assert.AreEqual(expected, Normalize(new Codegen().Generate(ast, symbols)));
@@ -86,7 +86,7 @@ namespace test
             {
                 WriteModule(directory, "Acme.widget", "type\n    Acme.widget is object\n");
                 var ast = Parse($"use\n    {import}\nproperties\n    value = {callee}()\nstart\n");
-                const string expected = "#include \"Acme/widget.h\"\n\nauto value = new Acme::widget();\n\n// start\nint main()\n{\n    delete value;\n    return 0;\n}";
+                const string expected = "#include \"Acme/widget.hpp\"\n\nauto value = new Acme::widget();\n\n// start\nint main()\n{\n    delete value;\n    return 0;\n}";
                 var symbols = new PumaImportResolver().Resolve(ast, Path.Combine(directory, "main.puma"));
                 Assert.AreEqual(expected, Normalize(new Codegen().Generate(ast, symbols)));
             });
@@ -99,7 +99,7 @@ namespace test
             {
                 WriteModule(directory, "Acme.widget", "type\n    Acme.widget is object\n");
                 var ast = Parse("use\n    Acme.widget as W\nstart\n    value = W()\n");
-                const string expected = "#include \"Acme/widget.h\"\n\n// start\nint main()\n{\n    auto value = new Acme::widget();\n\n    delete value;\n    return 0;\n}";
+                const string expected = "#include \"Acme/widget.hpp\"\n\n// start\nint main()\n{\n    auto value = new Acme::widget();\n\n    delete value;\n    return 0;\n}";
                 Assert.AreEqual(expected, Normalize(new Codegen().Generate(ast, new PumaImportResolver().Resolve(ast, Path.Combine(directory, "main.puma")))));
             });
         }
@@ -113,7 +113,7 @@ namespace test
             {
                 WriteModule(directory, "Acme.Tools", $"module\n    Acme.Tools\nfunctions\n    Fetch() Shape{modifier}\n        return Shape()\n");
                 var ast = Parse("use\n    Acme.Tools as T\nstart\n    value = T.Fetch()\n");
-                var expected = $"#include \"Acme/Tools.h\"\n\n// start\nint main()\n{{\n    auto value = Acme::Tools::Fetch();\n\n{cleanup}    return 0;\n}}";
+                var expected = $"#include \"Acme/Tools.hpp\"\n\n// start\nint main()\n{{\n    auto value = Acme::Tools::Fetch();\n\n{cleanup}    return 0;\n}}";
                 Assert.AreEqual(expected, Normalize(new Codegen().Generate(ast, new PumaImportResolver().Resolve(ast, Path.Combine(directory, "main.puma")))));
             });
         }
@@ -125,7 +125,7 @@ namespace test
             {
                 WriteModule(directory, "Acme.Tools", ModuleSource);
                 var ast = Parse("use\n    Acme.Tools as T\nfunctions\n    ObjectCall(T Widget)\n        T.Count()\n    NamespaceCall()\n        T.Count()\n");
-                const string expected = "#include \"Acme/Tools.h\"\n\n// functions\nvoid ObjectCall(Widget T)\n{\n    T.Count();\n}\n\nvoid NamespaceCall(void)\n{\n    Acme::Tools::Count();\n}";
+                const string expected = "#include \"Acme/Tools.hpp\"\n\n// functions\nvoid ObjectCall(Widget T)\n{\n    T.Count();\n}\n\nvoid NamespaceCall(void)\n{\n    Acme::Tools::Count();\n}";
                 Assert.AreEqual(expected, Normalize(new Codegen().Generate(ast, new PumaImportResolver().Resolve(ast, Path.Combine(directory, "main.puma")))));
             });
         }
@@ -137,7 +137,7 @@ namespace test
             {
                 WriteModule(directory, "Acme.Tools", ModuleSource);
                 var ast = Parse("use\n    Acme.Tools as T\nstart\n    T = receiver\n    T.Count()\n");
-                const string expected = "#include \"Acme/Tools.h\"\n\n// start\nint main()\n{\n    auto T = receiver;\n    T.Count();\n\n    return 0;\n}";
+                const string expected = "#include \"Acme/Tools.hpp\"\n\n// start\nint main()\n{\n    auto T = receiver;\n    T.Count();\n\n    return 0;\n}";
                 Assert.AreEqual(expected, Normalize(new Codegen().Generate(ast, new PumaImportResolver().Resolve(ast, Path.Combine(directory, "main.puma")))));
             });
         }
@@ -149,7 +149,7 @@ namespace test
             {
                 WriteModule(directory, "Acme.Tools", ModuleSource);
                 var ast = Parse("use\n    Acme.Tools as T\nfunctions\n    Calls()\n        if flag\n            T = receiver\n            T.Count()\n        T.Count()\n");
-                const string expected = "#include \"Acme/Tools.h\"\n\n// functions\nvoid Calls(void)\n{\n    if (flag)\n    {\n        T = receiver;\n        T.Count();\n    }\n    Acme::Tools::Count();\n}";
+                const string expected = "#include \"Acme/Tools.hpp\"\n\n// functions\nvoid Calls(void)\n{\n    if (flag)\n    {\n        T = receiver;\n        T.Count();\n    }\n    Acme::Tools::Count();\n}";
                 Assert.AreEqual(expected, Normalize(new Codegen().Generate(ast, new PumaImportResolver().Resolve(ast, Path.Combine(directory, "main.puma")))));
             });
         }
@@ -241,7 +241,7 @@ namespace test
                 WriteModule(directory, "Acme.Tools", ModuleSource);
                 var header = new Codegen().Generate(Parse(ModuleSource));
                 Assert.AreEqual(ModuleCpp, Normalize(header));
-                File.WriteAllText(Path.Combine(directory, "Acme", "Tools.h"), header);
+                File.WriteAllText(Path.Combine(directory, "Acme", "Tools.hpp"), header);
                 var sourcePath = Path.Combine(directory, "main.puma");
                 File.WriteAllText(sourcePath, "use\n    Acme.Tools as T\nproperties\n    value = T.Count()\nstart\n");
                 var executablePath = Path.Combine(directory, "main.exe");
@@ -273,7 +273,7 @@ namespace test
                 process.WaitForExit();
                 output.GetAwaiter().GetResult();
                 Assert.AreEqual(0, process.ExitCode, error.GetAwaiter().GetResult());
-                const string expected = "#include \"main.hpp\"\n\n#include \"Acme/Tools.h\"\n\nstatic decltype(Acme::Tools::Count()) value = Acme::Tools::Count();\n\n// start\nint main()\n{\n    return 0;\n}";
+                const string expected = "#include \"main.hpp\"\n\n#include \"Acme/Tools.hpp\"\n\nstatic decltype(Acme::Tools::Count()) value = Acme::Tools::Count();\n\n// start\nint main()\n{\n    return 0;\n}";
                 Assert.AreEqual(expected, Normalize(File.ReadAllText(Path.ChangeExtension(sourcePath, ".cpp"))));
                 if (!emitOnly)
                 {

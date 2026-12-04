@@ -90,7 +90,7 @@ namespace Puma
                         aliases[alias] = target;
                     }
 
-                    import.ResolvedImport = new ResolvedPumaImport(target, import.Alias, relativePath[..^5] + ".h");
+                    import.ResolvedImport = new ResolvedPumaImport(target, import.Alias, Path.ChangeExtension(relativePath, ".hpp"));
                     foreach (var symbol in file.Exports)
                     {
                         Register(symbol);
