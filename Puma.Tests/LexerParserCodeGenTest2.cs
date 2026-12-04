@@ -264,7 +264,7 @@ int main()
         public void CliRuntimeLibraries_UseConfiguredStandardLibraryRoot(bool validRoot)
         {
             const string source = "start\n    WriteLn(\"Hello\")\n";
-            const string expected = "#include <PumaConsole/Console.hpp>\n\n// start\nint main()\n{\n    PumaConsole::WriteLn(\"Hello\");\n    return 0;\n}";
+            const string expected = "#include \"main.hpp\"\n\n#include <PumaConsole/Console.hpp>\n\n// start\nint main()\n{\n    PumaConsole::WriteLn(\"Hello\");\n    return 0;\n}";
             var runtime = Puma.Program.FindInstalledPumaRuntime();
             Assert.IsNotNull(runtime, "Set PUMA_STDLIB_ROOT to the installed standard-library root.");
             var directory = Path.Combine(Path.GetTempPath(), $"PumaRuntimeCliTests-{Guid.NewGuid():N}");
@@ -320,7 +320,9 @@ int main()
         {
             const string source = "start\n    z = 5\n    s = \"The value of z is 5\"\n    WriteLn(s)\n";
             const string expected =
-@"#include <cstdint>
+@"#include ""main.hpp""
+
+#include <cstdint>
 #include <PumaType/String.hpp>
 #include <PumaConsole/Console.hpp>
 
@@ -520,23 +522,29 @@ int main()
         }
 
         [TestMethod]
-        public void Cli_EmitC_WritesGeneratedSource()
+        public void Cli_EmitC_WritesGeneratedSourceAndHeaderWithoutInvokingClang()
         {
             var directory = Path.Combine(Path.GetTempPath(), $"PumaTests-{Guid.NewGuid():N}");
             Directory.CreateDirectory(directory);
 
             try
             {
-                var sourcePath = Path.Combine(directory, "sample.puma");
-                var generatedPath = Path.Combine(directory, "sample.cpp");
+                var sourcePath = Path.Combine(directory, "sample program.puma");
+                var objectPath = Path.Combine(directory, "output.obj");
                 File.WriteAllText(sourcePath, "start\n    value = 42\n");
-                using var process = Process.Start(CreatePumaProcess("-emit-c", sourcePath));
+                var startInfo = CreatePumaProcess("-emit-c", sourcePath, "-c", "-o", objectPath);
+                startInfo.Environment["PUMA_CLANGXX"] = Path.Combine(directory, "missing-clang.exe");
+                using var process = Process.Start(startInfo);
                 Assert.IsNotNull(process);
+                var error = process.StandardError.ReadToEndAsync();
                 process.WaitForExit();
 
-                Assert.AreEqual(0, process.ExitCode);
-                Assert.IsTrue(File.Exists(generatedPath));
-                StringAssert.Contains(File.ReadAllText(generatedPath), "int main()");
+                Assert.AreEqual(0, process.ExitCode, error.GetAwaiter().GetResult());
+                const string expected = "#include \"sample program.hpp\"\n\n#include <cstdint>\n\n// start\nint main()\n{\n    auto value = (int64_t)42;\n    return 0;\n}";
+                Assert.AreEqual(expected, Normalize(File.ReadAllText(Path.ChangeExtension(sourcePath, ".cpp"))).TrimEnd());
+                StringAssert.Matches(Normalize(File.ReadAllText(Path.ChangeExtension(sourcePath, ".hpp"))),
+                    new System.Text.RegularExpressions.Regex(@"\A#ifndef (PUMA_GENERATED_HPP_[0-9A-F]{64})\n#define \1\n\n#endif // \1\n\z"));
+                Assert.IsFalse(File.Exists(objectPath));
             }
             finally
             {
@@ -568,6 +576,9 @@ int main()
 
                 Assert.AreEqual(0, process.ExitCode);
                 var arguments = File.ReadAllText(capturePath);
+                Assert.IsTrue(File.Exists(Path.ChangeExtension(sourcePath, ".hpp")));
+                StringAssert.Contains(arguments, Path.ChangeExtension(sourcePath, ".cpp"));
+                Assert.IsFalse(arguments.Contains(".hpp", StringComparison.OrdinalIgnoreCase), arguments);
                 StringAssert.Contains(arguments, "\"-DNAME=Puma Test\"");
                 StringAssert.Contains(arguments, "-std=c++20");
                 StringAssert.Contains(arguments, "-std=c++17");

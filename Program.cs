@@ -52,9 +52,6 @@ namespace Puma
                 return 2;
             }
 
-            // Emit a C++ translation unit (.cpp) instead of .c
-            var cppSourceFileName = Path.ChangeExtension(SourceFileName, ".cpp");
-
             if (Help)
             {
                 // Print the help message and return.
@@ -93,27 +90,28 @@ namespace Puma
                 var tokens = lexer.Tokenize(source);
                 var ast = parser.Parse(tokens);
                 var externalSymbols = new PumaImportResolver().Resolve(ast, SourceFileName);
-                var generated = codegen.GenerateResult(ast, externalSymbols);
-                var cCode = generated.SourceCode;
+                var cppSourceFileName = Path.ChangeExtension(SourceFileName, ".cpp");
+                var cppHeaderFileName = Path.ChangeExtension(SourceFileName, ".hpp");
+                var generated = codegen.GenerateResult(ast, externalSymbols, headerFileName: Path.GetFileName(cppHeaderFileName));
                 var requiredRuntimeLibraries = generated.RequiredRuntimeLibraries;
 
                 if (Verbose)
                 {
                     // Print the generated code to the console if the verbose flag is set.
-                    Console.WriteLine("C++ language IR:");
-                    Console.WriteLine(cCode);
+                    Console.WriteLine("C++ header:");
+                    Console.WriteLine(generated.HeaderCode);
+                    Console.WriteLine("C++ source:");
+                    Console.WriteLine(generated.SourceCode);
                 }
+
+                File.WriteAllText(cppHeaderFileName, generated.HeaderCode);
+                File.WriteAllText(cppSourceFileName, generated.SourceCode);
 
                 if (EmitC)
                 {
-                    // If the emit-c flag is set, write the generated code to a .cpp file and return.
-                    File.WriteAllText(cppSourceFileName, cCode);
-                    Console.WriteLine($"Generated C++ code written to {cppSourceFileName}");
+                    Console.WriteLine($"Generated C++ files written to {cppSourceFileName} and {cppHeaderFileName}");
                     return 0;
                 }
-
-                // Always write the generated C++ code to a .cpp file.
-                File.WriteAllText(cppSourceFileName, cCode);
 
                 var clangArguments = new List<string>
                 {
@@ -375,7 +373,7 @@ namespace Puma
             Console.WriteLine("  -v, --verbose  Print verbose output.");
             Console.WriteLine("  -h, --help     Print this help message and exit.");
             Console.WriteLine("  -V, --version  Print the version of the Puma compiler and exit.");
-            Console.WriteLine("  -emit-c        Emit the generated code to a file and exit.");
+            Console.WriteLine("  -emit-c        Write the generated .cpp and .hpp files and exit.");
             Console.WriteLine("  -o, --output   Specify the output file name.");
             Console.WriteLine("  <clang++ flag> other clang++ flags.");
         }

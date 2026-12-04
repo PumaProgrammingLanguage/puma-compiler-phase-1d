@@ -110,7 +110,7 @@ namespace test
         public void CliNativeHeaderOnly_UnresolvedUpperAndLowerCallsRemainOrdinary(bool emitOnly)
         {
             const string source = "use\n    Native\nproperties\n    upper = Fetch()\n    lower = fetch()\nstart\n    Verify()\n";
-            const string expected = "#include <Native>\n\nauto upper = Fetch();\nauto lower = fetch();\n\n// start\nint main()\n{\n    Verify();\n    return 0;\n}";
+            const string expected = "#include \"main.hpp\"\n\n#include <Native>\n\nstatic decltype(Fetch()) upper = Fetch();\nstatic decltype(fetch()) lower = fetch();\n\n// start\nint main()\n{\n    Verify();\n    return 0;\n}";
             var directory = Path.Combine(Path.GetTempPath(), $"PumaUnresolvedTests-{Guid.NewGuid():N}");
             Directory.CreateDirectory(directory);
             try

@@ -2,6 +2,8 @@ General notes
 
 Recent updates
 
+- Completed task 3 of [paired C++ header and source generation](doc/CppHeaderGeneration.md): normal and `-emit-c` invocations now write sibling `.hpp` and `.cpp` files through one path. Updated CLI tests to verify both artifacts, that emit-only mode skips Clang, and that normal mode passes only the generated `.cpp` to Clang. The solution builds and all 533 tests pass. Puma import paths are unchanged pending task 4.
+
 - Completed task 2 of [paired C++ header and source generation](doc/CppHeaderGeneration.md): added opt-in AST-based emission of a guarded header and a matching translation unit with out-of-line definitions. Added three exact-output compiler tests covering method defaults, constructor defaults and visibility, and start-only output. The solution builds and all 533 tests pass. CLI file writing and native compile/link validation are pending.
 
 - Completed task 1 of [paired C++ header and source generation](doc/CppHeaderGeneration.md): added `HeaderCode` to the code-generation result and consolidated free-function and member-function signature rendering without changing existing C++ output. The solution builds and all 530 tests pass. Header emission and its regression tests are pending.

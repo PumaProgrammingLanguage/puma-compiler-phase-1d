@@ -275,7 +275,8 @@ namespace test
                 WriteFile(directory, "main.puma", Source);
                 var result = RunCli(directory, emitOnly);
                 Assert.AreEqual(0, result.ExitCode, result.Error);
-                Assert.AreEqual(ValueCpp, Normalize(File.ReadAllText(Path.Combine(directory, "main.cpp"))));
+                const string expected = "#include \"main.hpp\"\n\n#include \"child.h\"\n\nstatic decltype(Child()) value = Child();\n\n// start\nint main()\n{\n    return 0;\n}";
+                Assert.AreEqual(expected, Normalize(File.ReadAllText(Path.Combine(directory, "main.cpp"))));
                 if (!emitOnly)
                 {
                     using var executable = Process.Start(new ProcessStartInfo { FileName = Path.Combine(directory, "main.exe"), UseShellExecute = false });

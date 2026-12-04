@@ -267,7 +267,8 @@ namespace test
                 File.WriteAllText(sourcePath, "use\n    library.puma\nproperties\n    value = Count()\nstart\n");
                 var result = RunCli(sourcePath);
                 Assert.AreEqual(0, result.ExitCode, result.Error);
-                Assert.AreEqual(CountCpp, Normalize(File.ReadAllText(Path.ChangeExtension(sourcePath, ".cpp"))));
+                const string expected = "#include \"main.hpp\"\n\n#include \"library.h\"\n\nstatic decltype(Count()) value = Count();\n\n// start\nint main()\n{\n    return 0;\n}";
+                Assert.AreEqual(expected, Normalize(File.ReadAllText(Path.ChangeExtension(sourcePath, ".cpp"))));
             });
         }
 
