@@ -19,6 +19,7 @@
 - Keep task completion bounded: do not add new tasks unless necessary to complete the requested task; document optional suggestions in a separate document rather than expanding the task checklist.
 - Do as many small tasks as possible each session, then report remaining tasks.
 - Do not commit or push changes automatically. At the end of each work session, list what changed and instruct the user to commit and push; the user handles Git commits and pushes to reduce credit usage.
+- For the Puma C++ header generation checklist, implement one task at a time, then provide a suggested commit message and stop so the user can commit manually.
 
 ## Implementation Options
 - When presenting implementation options, proceed with the recommended option by default rather than repeatedly asking the user to choose, unless a genuine blocker or required approval prevents proceeding.

@@ -20,7 +20,7 @@ using static Puma.Parser;
 
 namespace Puma
 {
-    internal sealed record CodeGenerationResult(string SourceCode, IReadOnlyList<string> RequiredRuntimeLibraries);
+    internal sealed record CodeGenerationResult(string SourceCode, string HeaderCode, IReadOnlyList<string> RequiredRuntimeLibraries);
 
     internal partial class Codegen
     {
@@ -282,7 +282,7 @@ namespace Puma
                     : wrappedModule;
             }
 
-            return new CodeGenerationResult(output, GetRequiredRuntimeLibraries(includes));
+            return new CodeGenerationResult(output, string.Empty, GetRequiredRuntimeLibraries(includes));
         }
 
         private static string IndentBlock(string text)
@@ -984,17 +984,8 @@ namespace Puma
 
             foreach (var node in globalFunctions)
             {
-                var returnType = string.IsNullOrWhiteSpace(GetFunctionDeclarationReturnType(node))
-                    ? "void"
-                    : GetFunctionDeclarationReturnType(node) is "char" or "str"
-                        ? MapType(GetFunctionDeclarationReturnType(node))
-                        : MapNumericReturnType(GetFunctionDeclarationReturnType(node)) ?? GetFunctionDeclarationReturnType(node);
-                var functionParameterList = GetFunctionParameterList(node) ?? new List<Node.ParameterInfo>();
                 var functionBody = GetFunctionBody(node) ?? new List<Node>();
-                var parameters = functionParameterList.Count == 0
-                    ? "void"
-                    : string.Join(", ", functionParameterList.Select(FormatFunctionSignatureParameter));
-                sb.AppendLine($"{returnType} {GetFunctionDeclarationName(node)}({parameters})");
+                sb.AppendLine(FormatFunctionSignature(node, isMember: false));
                 sb.AppendLine("{");
                 if (string.Equals(GetFunctionDeclarationReturnType(node), "char", StringComparison.OrdinalIgnoreCase))
                 {
@@ -1009,9 +1000,27 @@ namespace Puma
             }
         }
 
-        private static string FormatFunctionSignatureParameter(Node.ParameterInfo parameter)
+        private static string FormatFunctionSignature(Node function, bool isMember)
         {
-            var type = MapType(parameter.Type) ?? parameter.Type;
+            var declaredReturnType = GetFunctionDeclarationReturnType(function);
+            var returnType = isMember
+                ? MapType(declaredReturnType) ?? "void"
+                : string.IsNullOrWhiteSpace(declaredReturnType)
+                    ? "void"
+                    : declaredReturnType is "char" or "str"
+                        ? MapType(declaredReturnType)
+                        : MapNumericReturnType(declaredReturnType) ?? declaredReturnType;
+            var parameterList = GetFunctionParameterList(function) ?? new List<Node.ParameterInfo>();
+            var parameters = !isMember && parameterList.Count == 0
+                ? "void"
+                : string.Join(", ", parameterList.Select(parameter =>
+                    FormatParameter(parameter, isMember ? "int64_t" : parameter.Type)));
+            return $"{returnType} {GetFunctionDeclarationName(function)}({parameters})";
+        }
+
+        private static string FormatParameter(Node.ParameterInfo parameter, string fallbackType)
+        {
+            var type = MapType(parameter.Type) ?? fallbackType;
             if (string.IsNullOrWhiteSpace(parameter.Name))
             {
                 return type;
@@ -1435,9 +1444,7 @@ namespace Puma
 
             foreach (var function in functions)
             {
-                var returnType = MapType(GetFunctionDeclarationReturnType(function)) ?? "void";
-                var parameters = string.Join(", ", (GetFunctionParameterList(function) ?? new List<Node.ParameterInfo>()).Select(FormatParameter));
-                sb.AppendLine($"{indent}{returnType} {GetFunctionDeclarationName(function)}({parameters})");
+                sb.AppendLine($"{indent}{FormatFunctionSignature(function, isMember: true)}");
                 sb.AppendLine($"{indent}{{");
                 EmitStatements(GetFunctionBody(function) ?? new List<Node>(), sb, indent + "    ");
                 sb.AppendLine($"{indent}}}");
@@ -1883,11 +1890,7 @@ namespace Puma
             _ => null
         };
 
-        private static string FormatParameter(Node.ParameterInfo parameter)
-        {
-            var type = MapType(parameter.Type) ?? "int64_t";
-            return string.IsNullOrWhiteSpace(parameter.Name) ? type : $"{type} {parameter.Name}";
-        }
+        private static string FormatParameter(Node.ParameterInfo parameter) => FormatParameter(parameter, "int64_t");
 
         private static string FormatArguments(List<Node.ParameterInfo> parameters)
         {

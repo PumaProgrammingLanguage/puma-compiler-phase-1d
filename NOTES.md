@@ -2,6 +2,10 @@ General notes
 
 Recent updates
 
+- Completed task 1 of [paired C++ header and source generation](doc/CppHeaderGeneration.md): added `HeaderCode` to the code-generation result and consolidated free-function and member-function signature rendering without changing existing C++ output. The solution builds and all 530 tests pass. Header emission and its regression tests are pending.
+
+- Documented the design and implementation checklist for [paired C++ header and source generation](doc/CppHeaderGeneration.md). Compiler and test changes are pending.
+
 - Added exact C++ output tests for the supplied `Counter is value` example and for value-type member visibility. A direct `is value` declaration now emits a C++ `struct` without a `value` base. Puma private and default properties remain protected, and public methods retain public access without a redundant label in `Counter`. The solution builds and all 530 tests passed with no skips.
 
 - Expanded `ExampleCode` with seven feature-grouped examples and matching batch files: numeric expressions, control flow, functions and properties, enumerations, text literals, native ranges, and imported value-type methods. The solution builds, and every new batch compiled and ran with the workspace compiler and produced its expected representative output. See `ExampleCode/README.md` for the coverage table and exclusions. No compiler code changed.
