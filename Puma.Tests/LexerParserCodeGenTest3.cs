@@ -1708,6 +1708,31 @@ struct Counter
             var generated = new Puma.Codegen().Generate(ast);
 
             Assert.AreEqual(Normalize(expected), Normalize(generated).TrimEnd());
+
+            const string expectedHeader = """
+                #ifndef GUARD
+                #define GUARD
+
+                #include <cstdint>
+
+                struct Counter
+                {
+                    // functions
+                    int64_t Next(int64_t number);
+                };
+
+                #endif // GUARD
+                """;
+            const string expectedSource = """
+                #include "Counter.hpp"
+
+                int64_t Counter::Next(int64_t number)
+                {
+                    return number + 1;
+                }
+                """;
+
+            AssertPairedOutput(src, "Counter.hpp", expectedHeader, expectedSource);
         }
 
         [TestMethod]
@@ -1827,10 +1852,93 @@ struct Counter
             AssertPairedOutput(src, "App.hpp", expectedHeader, expectedSource);
         }
 
-        private static void AssertPairedOutput(string src, string headerFileName, string expectedHeader, string expectedSource)
+        [TestMethod]
+        public void ModuleInitialize_PairedOutput_EmitsNoMain()
+        {
+            const string src = """
+                module
+                    Example
+                initialize
+                    value = 5 int32
+                """;
+            const string expectedHeader = """
+                #ifndef GUARD
+                #define GUARD
+
+                namespace Example
+                {
+                    void initialize(void);
+                }
+
+                #endif // GUARD
+                """;
+            const string expectedSource = """
+                #include "Example.hpp"
+
+                #include <cstdint>
+
+                namespace Example
+                {
+                    // initialize
+                    void initialize(void)
+                    {
+                        auto value = (int32_t)5;
+                    }
+                }
+                """;
+
+            AssertPairedOutput(src, "Example.hpp", expectedHeader, expectedSource);
+        }
+
+        [TestMethod]
+        public void Imports_PairedOutput_UsesGeneratedPumaHeaderAndPreservesNativeExtension()
+        {
+            const string src = """
+                use
+                    library.puma
+                    native.h
+                functions
+                    Read() double
+                        return Count()
+                """;
+            const string expectedHeader = """
+                #ifndef GUARD
+                #define GUARD
+
+                #include "library.hpp"
+                #include "native.h"
+
+                double Read(void);
+
+                #endif // GUARD
+                """;
+            const string expectedSource = """
+                #include "Reader.hpp"
+
+                // functions
+                double Read(void)
+                {
+                    return Count();
+                }
+                """;
+
+            var directory = Directory.CreateTempSubdirectory("PumaPairedImports-");
+            try
+            {
+                File.WriteAllText(Path.Combine(directory.FullName, "library.puma"), "functions\n    Count() double\n        return 1.25\n");
+                AssertPairedOutput(src, "Reader.hpp", expectedHeader, expectedSource, Path.Combine(directory.FullName, "Reader.puma"));
+            }
+            finally
+            {
+                directory.Delete(recursive: true);
+            }
+        }
+
+        private static void AssertPairedOutput(string src, string headerFileName, string expectedHeader, string expectedSource, string? sourcePath = null)
         {
             var ast = new Puma.Parser().Parse(new Puma.Lexer().Tokenize(src));
-            var generated = new Puma.Codegen().GenerateResult(ast, headerFileName: headerFileName);
+            var symbols = sourcePath == null ? null : new PumaImportResolver().Resolve(ast, sourcePath);
+            var generated = new Puma.Codegen().GenerateResult(ast, symbols, headerFileName);
             var header = Normalize(generated.HeaderCode);
             var guard = System.Text.RegularExpressions.Regex.Match(header, @"\A#ifndef (PUMA_GENERATED_HPP_[0-9A-F]{64})\n");
             Assert.IsTrue(guard.Success, header);
