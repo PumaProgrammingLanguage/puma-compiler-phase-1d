@@ -1711,6 +1711,134 @@ struct Counter
         }
 
         [TestMethod]
+        public void TypeCounter_PairedOutput_SeparatesDefaultArgumentAndMethodBody()
+        {
+            const string src = """
+                type
+                    Counter is value
+
+                functions
+                    Next(number int = 0) int
+                        return number + 1
+                """;
+            const string expectedHeader = """
+                #ifndef GUARD
+                #define GUARD
+
+                #include <cstdint>
+
+                struct Counter
+                {
+                    // functions
+                    int64_t Next(int64_t number = 0);
+                };
+
+                #endif // GUARD
+                """;
+            const string expectedSource = """
+                #include "Counter.hpp"
+
+                int64_t Counter::Next(int64_t number)
+                {
+                    return number + 1;
+                }
+                """;
+
+            AssertPairedOutput(src, "Counter.hpp", expectedHeader, expectedSource);
+        }
+
+        [TestMethod]
+        public void TypeCounter_PairedOutput_SeparatesConstructorAndPreservesMemberAccess()
+        {
+            const string src = """
+                type
+                    Counter is value
+                properties
+                    count = 0
+                initialize(number int = 1)
+                    count = number
+                functions
+                    Get() int
+                        return count
+                """;
+            const string expectedHeader = """
+                #ifndef GUARD
+                #define GUARD
+
+                #include <cstdint>
+
+                struct Counter
+                {
+                    Counter(int64_t number = 1);
+                    // properties
+                    protected:
+                    int64_t count = (int64_t)0;
+
+                    // functions
+                    public:
+                    int64_t Get();
+                };
+
+                #endif // GUARD
+                """;
+            const string expectedSource = """
+                #include "Counter.hpp"
+
+                Counter::Counter(int64_t number)
+                {
+                    count = number;
+                }
+
+                int64_t Counter::Get()
+                {
+                    return count;
+                }
+                """;
+
+            AssertPairedOutput(src, "Counter.hpp", expectedHeader, expectedSource);
+        }
+
+        [TestMethod]
+        public void Start_PairedOutput_EmitsMainOnlyInSource()
+        {
+            const string src = """
+                start
+                    value = 5 int32
+                """;
+            const string expectedHeader = """
+                #ifndef GUARD
+                #define GUARD
+
+                #endif // GUARD
+                """;
+            const string expectedSource = """
+                #include "App.hpp"
+
+                #include <cstdint>
+
+                // start
+                int main()
+                {
+                    auto value = (int32_t)5;
+                    return 0;
+                }
+                """;
+
+            AssertPairedOutput(src, "App.hpp", expectedHeader, expectedSource);
+        }
+
+        private static void AssertPairedOutput(string src, string headerFileName, string expectedHeader, string expectedSource)
+        {
+            var ast = new Puma.Parser().Parse(new Puma.Lexer().Tokenize(src));
+            var generated = new Puma.Codegen().GenerateResult(ast, headerFileName: headerFileName);
+            var header = Normalize(generated.HeaderCode);
+            var guard = System.Text.RegularExpressions.Regex.Match(header, @"\A#ifndef (PUMA_GENERATED_HPP_[0-9A-F]{64})\n");
+            Assert.IsTrue(guard.Success, header);
+            Assert.AreEqual(Normalize(expectedHeader).Replace("GUARD", guard.Groups[1].Value, StringComparison.Ordinal), header.TrimEnd());
+            Assert.AreEqual(Normalize(expectedSource), Normalize(generated.SourceCode).TrimEnd());
+        }
+
+        [TestMethod]
         public void TypeShape_ObjectDefinition_LexerParserCodegen_AreConsistent()
         {
             const string src =

@@ -11,7 +11,7 @@ Both normal and emit-only modes write the pair. Resolved Puma imports refer to g
 ## Task list
 
 1. [x] Extend `CodeGenerationResult` to return `HeaderCode`, `SourceCode`, and `RequiredRuntimeLibraries`. Extract reusable name, type, and signature rendering for declarations and definitions.
-2. [ ] Split emission in `Codegen.cs`. Put exported declarations and complete class, struct, trait, record, and enum definitions where consumers need them in the header. Move ordinary function, method, and constructor bodies into the source. Preserve Puma access rules, emit default arguments only on declarations, and generate `main` only for `start`.
+2. [x] Split emission in `Codegen.cs`. Put exported declarations and complete class, struct, trait, record, and enum definitions where consumers need them in the header. Move ordinary function, method, and constructor bodies into the source. Preserve Puma access rules, emit default arguments only on declarations, and generate `main` only for `start`.
 3. [ ] Update `Program.cs` to write both sibling files through a shared path in normal and emit-only modes. Pass only the `.cpp` to Clang.
 4. [ ] Update `PumaImportResolver.cs` and the `.puma` include fallback in `Codegen.cs` to emit `.hpp` paths instead of `.h`. Leave explicit native includes unchanged.
 5. [ ] Add or update compiler unit tests. Use the existing `Counter` Puma fixture and compare both generated files against exact expected C++ text. Cover Puma imports, unchanged native includes, start-only and initialize-only output, and emit-only mode writing both artifacts.
@@ -19,4 +19,4 @@ Both normal and emit-only modes write the pair. Resolved Puma imports refer to g
 
 ## Status
 
-Task 1 is complete. `HeaderCode` is empty until task 2 adds header emission. Existing C++ output is unchanged; the solution builds and all 530 compiler tests pass. Tasks 2–6 are pending.
+Tasks 1 and 2 are complete. `Codegen.GenerateResult` emits the pair when given a header filename; the CLI still uses single-file emission until task 3. Exact-output tests cover method defaults, constructor defaults and visibility, and start-only output. The solution builds and all 533 compiler tests pass. Tasks 3–6 are pending.

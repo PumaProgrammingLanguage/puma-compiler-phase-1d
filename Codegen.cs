@@ -30,7 +30,7 @@ namespace Puma
 
         internal string Generate(List<Node> ast, IEnumerable<ExternalSymbol>? externalSymbols = null) => GenerateResult(ast, externalSymbols).SourceCode;
 
-        internal CodeGenerationResult GenerateResult(List<Node> ast, IEnumerable<ExternalSymbol>? externalSymbols = null)
+        internal CodeGenerationResult GenerateResult(List<Node> ast, IEnumerable<ExternalSymbol>? externalSymbols = null, string? headerFileName = null)
         {
             var sb = new StringBuilder();
             var includes = new HashSet<string>(StringComparer.Ordinal);
@@ -222,22 +222,17 @@ namespace Puma
                 }
             }
 
-            foreach (var include in includes
-                .OrderBy(GetIncludePriority)
-                .ThenBy(i => i, StringComparer.Ordinal))
-            {
-                sb.AppendLine($"#include {include}");
-            }
-
-            if (includes.Count > 0)
-            {
-                sb.AppendLine();
-            }
-
             var typeDeclarations = ast.Where(n => n.Kind == NodeKind.TypeDeclaration).ToList();
             var typeProperties = typeDeclarations.SelectMany(GetTypeProperties).ToHashSet();
             var typeFunctions = typeDeclarations.SelectMany(GetTypeFunctions).ToHashSet();
+            var moduleName = ToCppQualifiedName(typeDeclarations.Where(n => GetTypeDeclarationKind(n) == "module")
+                .Select(GetTypeDeclarationName).FirstOrDefault(name => !string.IsNullOrWhiteSpace(name)));
+            if (headerFileName != null)
+            {
+                return GeneratePair(ast, headerFileName, includes, typeDeclarations, typeProperties, typeFunctions, moduleName, externalSymbolTable);
+            }
 
+            EmitIncludes(sb, includes);
             EmitEnums(ast, sb);
             EmitRecords(ast, sb);
             EmitGlobals(ast, sb, typeProperties);
@@ -253,10 +248,7 @@ namespace Puma
             }
 
             var output = sb.ToString();
-            var moduleNode = ast.FirstOrDefault(n => n.Kind == NodeKind.TypeDeclaration
-                && string.Equals(GetTypeDeclarationKind(n), "module", StringComparison.OrdinalIgnoreCase)
-                && !string.IsNullOrWhiteSpace(GetTypeDeclarationName(n)));
-            if (moduleNode != null)
+            if (moduleName != null)
             {
                 var normalizedOutput = output.Replace("\r\n", "\n", StringComparison.Ordinal)
                     .Replace("\r", "\n", StringComparison.Ordinal);
@@ -276,13 +268,25 @@ namespace Puma
                 }
 
                 var moduleBody = string.Join("\n", lines.Skip(lineIndex)).TrimEnd();
-                var wrappedModule = $"namespace {ToCppQualifiedName(GetTypeDeclarationName(moduleNode))}\n{{\n{IndentBlock(moduleBody)}\n}}\n";
+                var wrappedModule = $"namespace {moduleName}\n{{\n{IndentBlock(moduleBody)}\n}}\n";
                 output = includeLines.Count > 0
                     ? string.Join("\n", includeLines) + "\n\n" + wrappedModule
                     : wrappedModule;
             }
 
             return new CodeGenerationResult(output, string.Empty, GetRequiredRuntimeLibraries(includes));
+        }
+
+        private static void EmitIncludes(StringBuilder output, IEnumerable<string> includes)
+        {
+            var hasIncludes = false;
+            foreach (var include in includes.OrderBy(GetIncludePriority).ThenBy(i => i, StringComparer.Ordinal))
+            {
+                output.AppendLine($"#include {include}");
+                hasIncludes = true;
+            }
+
+            if (hasIncludes) output.AppendLine();
         }
 
         private static string IndentBlock(string text)
@@ -378,24 +382,26 @@ namespace Puma
             }
         }
 
-        private static void EmitRecords(List<Node> ast, StringBuilder sb)
+        private static void EmitRecords(List<Node> ast, StringBuilder sb, bool paired = false)
         {
             foreach (var node in ast.Where(n => n.Kind == NodeKind.RecordDeclaration))
             {
                 var recordMembers = GetRecordMemberDeclarations(node);
                 var hasAssignedMembers = recordMembers.Any(m => m.ValueExpression != null);
                 var packedSuffix = GetRecordPackSize(node).HasValue ? " [[gnu::packed]]" : string.Empty;
+                var name = paired ? $"{packedSuffix.TrimStart()} {GetRecordName(node)}".TrimStart() : GetRecordName(node) + packedSuffix;
                 if (hasAssignedMembers)
                 {
                     sb.AppendLine("// records");
-                    sb.AppendLine($"struct {GetRecordName(node)}{packedSuffix}");
+                    sb.AppendLine($"struct {name}");
                     sb.AppendLine("{");
                     foreach (var member in recordMembers)
                     {
                         if (member.ValueExpression != null)
                         {
-                            var initializer = FormatInitializer(member.ValueExpression, ast);
-                            sb.AppendLine($"    auto {member.Name} = {initializer};");
+                            var initializer = FormatInitializer(member.ValueExpression, ast, paired);
+                            var type = paired ? GetInitializedType(member.ValueExpression, initializer) : "auto";
+                            sb.AppendLine($"    {type} {member.Name} = {initializer};");
                         }
                         else
                         {
@@ -407,10 +413,10 @@ namespace Puma
                     continue;
                 }
 
-                sb.AppendLine($"typedef struct {GetRecordName(node)} {{");
+                sb.AppendLine($"typedef struct {(paired ? name : GetRecordName(node))} {{");
                 foreach (var member in recordMembers)
                 {
-                    var memberType = string.Equals(member.Name, "Name", StringComparison.Ordinal) ? "stdstr" : "int";
+                    var memberType = member.Name == "Name" ? paired ? "std::string" : "stdstr" : "int";
                     sb.AppendLine($"    {memberType} {member.Name};");
                 }
                 sb.AppendLine($"}} {GetRecordName(node)};");
@@ -418,7 +424,7 @@ namespace Puma
             }
         }
 
-        private static string FormatInitializer(ExpressionNode? expression, IEnumerable<Node>? declarations = null)
+        private static string FormatInitializer(ExpressionNode? expression, IEnumerable<Node>? declarations = null, bool paired = false)
         {
             if (expression == null)
             {
@@ -437,15 +443,22 @@ namespace Puma
             }
 
             var initializer = GenerateExpression(expression);
+            if (paired && expression is { Kind: ExpressionKind.Call, Left.Kind: ExpressionKind.Identifier } call
+                && declarations?.Any(node => GetTypeDeclarationKind(node) == "type" && GetTypeBaseTypeName(node) == "value"
+                    && GetTypeDeclarationName(node) == call.Left.Value) == true)
+            {
+                return initializer;
+            }
+
             return IsObjectConstructorCall(expression, declarations) ? $"new {initializer}" : initializer;
         }
 
-        private static void EmitGlobals(List<Node> ast, StringBuilder sb, HashSet<Node> typeProperties)
+        private static void EmitGlobals(List<Node> ast, StringBuilder sb, HashSet<Node> typeProperties, bool paired = false)
         {
             var hasStartSection = ast.Any(n => n.Kind == NodeKind.Section && n.Section == Section.Start);
             var globalProperties = ast.Where(n => n.Kind == NodeKind.PropertyDeclaration && !typeProperties.Contains(n)).ToList();
 
-            if (!hasStartSection && globalProperties.Count > 0)
+            if (!paired && !hasStartSection && globalProperties.Count > 0)
             {
                 sb.AppendLine("// properties");
                 foreach (var node in globalProperties)
@@ -468,6 +481,12 @@ namespace Puma
 
             foreach (var node in globalProperties)
             {
+                if (paired)
+                {
+                    sb.AppendLine(FormatPairedGlobal(node, ast, hasStartSection, declaration: false));
+                    continue;
+                }
+
                 var propertyExpression = GetPropertyValueExpression(node);
                 var propertyName = GetPropertyName(node);
                 var modifiers = GetPropertyModifiers(node).Contains("const") ? "const " : string.Empty;
@@ -958,23 +977,14 @@ namespace Puma
             return $"PumaType::Character(reinterpret_cast<const uint8_t*>(\"{bytes}\"))";
         }
 
-        private static void EmitFunctions(List<Node> ast, StringBuilder sb, HashSet<Node> typeFunctions)
+        private static void EmitFunctions(List<Node> ast, StringBuilder sb, HashSet<Node> typeFunctions, bool paired = false)
         {
             var globalNames = ast.Where(n => n.Kind == NodeKind.PropertyDeclaration)
                 .Select(GetPropertyName)
                 .Where(n => !string.IsNullOrWhiteSpace(n))
                 .ToHashSet(StringComparer.Ordinal);
 
-            foreach (var node in ast.Where(n => n.Kind == NodeKind.DelegateDeclaration))
-            {
-                var parameters = string.Join(", ", (GetDelegateParameterList(node) ?? new List<Node.ParameterInfo>()).Select(FormatParameter));
-                sb.AppendLine($"typedef void (*{GetDelegateDeclarationName(node)})({parameters});");
-            }
-
-            if (ast.Any(n => n.Kind == NodeKind.DelegateDeclaration))
-            {
-                sb.AppendLine();
-            }
+            if (!paired) EmitDelegates(ast, sb);
 
             var globalFunctions = ast.Where(n => n.Kind == NodeKind.FunctionDeclaration && !typeFunctions.Contains(n)).ToList();
             if (globalFunctions.Count > 0)
@@ -985,7 +995,8 @@ namespace Puma
             foreach (var node in globalFunctions)
             {
                 var functionBody = GetFunctionBody(node) ?? new List<Node>();
-                sb.AppendLine(FormatFunctionSignature(node, isMember: false));
+                var linkage = paired && !IsExportedFunction(node) ? "static " : string.Empty;
+                sb.AppendLine(linkage + FormatFunctionSignature(node, isMember: false, paired: paired));
                 sb.AppendLine("{");
                 if (string.Equals(GetFunctionDeclarationReturnType(node), "char", StringComparison.OrdinalIgnoreCase))
                 {
@@ -1000,10 +1011,25 @@ namespace Puma
             }
         }
 
-        private static string FormatFunctionSignature(Node function, bool isMember)
+        private static void EmitDelegates(List<Node> ast, StringBuilder sb, bool paired = false)
+        {
+            var delegates = ast.Where(n => n.Kind == NodeKind.DelegateDeclaration).ToList();
+
+            foreach (var node in delegates)
+            {
+                var parameters = string.Join(", ", (GetDelegateParameterList(node) ?? new List<Node.ParameterInfo>())
+                    .Select(parameter => paired ? FormatPairedParameter(parameter) : FormatParameter(parameter)));
+                sb.AppendLine($"typedef void (*{GetDelegateDeclarationName(node)})({parameters});");
+            }
+
+            if (delegates.Count > 0) sb.AppendLine();
+        }
+
+        private static string FormatFunctionSignature(Node function, bool isMember, bool paired = false,
+            bool includeDefaults = false, string? ownerName = null)
         {
             var declaredReturnType = GetFunctionDeclarationReturnType(function);
-            var returnType = isMember
+            var returnType = paired ? MapPairedType(declaredReturnType) ?? "void" : isMember
                 ? MapType(declaredReturnType) ?? "void"
                 : string.IsNullOrWhiteSpace(declaredReturnType)
                     ? "void"
@@ -1013,9 +1039,11 @@ namespace Puma
             var parameterList = GetFunctionParameterList(function) ?? new List<Node.ParameterInfo>();
             var parameters = !isMember && parameterList.Count == 0
                 ? "void"
-                : string.Join(", ", parameterList.Select(parameter =>
-                    FormatParameter(parameter, isMember ? "int64_t" : parameter.Type)));
-            return $"{returnType} {GetFunctionDeclarationName(function)}({parameters})";
+                : paired ? FormatPairedParameters(parameterList, includeDefaults)
+                    : string.Join(", ", parameterList.Select(parameter =>
+                        FormatParameter(parameter, isMember ? "int64_t" : parameter.Type)));
+            var name = GetFunctionDeclarationName(function);
+            return ownerName == null ? $"{returnType} {name}({parameters})" : $"{returnType} {ownerName}::{name}({parameters})";
         }
 
         private static string FormatParameter(Node.ParameterInfo parameter, string fallbackType)
@@ -1029,7 +1057,7 @@ namespace Puma
             return $"{type} {parameter.Name}";
         }
 
-        private static void EmitInitializeFinalize(List<Node> ast, StringBuilder sb)
+        private static void EmitInitializeFinalize(List<Node> ast, StringBuilder sb, bool paired = false, bool declarationsOnly = false)
         {
             var hasTypeOrTrait = ast.Any(n => n.Kind == NodeKind.TypeDeclaration
                 && (string.Equals(GetTypeDeclarationKind(n), "type", StringComparison.Ordinal)
@@ -1037,12 +1065,12 @@ namespace Puma
 
             if (!hasTypeOrTrait)
             {
-                EmitSectionFunction(ast, sb, Section.Initialize, "initialize");
+                EmitSectionFunction(ast, sb, Section.Initialize, "initialize", paired, declarationsOnly);
             }
-            EmitSectionFunction(ast, sb, Section.Finalize, "finalize");
+            EmitSectionFunction(ast, sb, Section.Finalize, "finalize", paired, declarationsOnly);
         }
 
-        private static void EmitSectionFunction(List<Node> ast, StringBuilder sb, Section section, string name)
+        private static void EmitSectionFunction(List<Node> ast, StringBuilder sb, Section section, string name, bool paired, bool declarationsOnly)
         {
             var (index, sectionNode) = FindSection(ast, section);
             if (index < 0 || sectionNode == null)
@@ -1053,7 +1081,14 @@ namespace Puma
             var sectionParameters = GetSectionParameterList(sectionNode);
             var parameters = sectionParameters.Count == 0
                 ? "void"
-                : string.Join(", ", sectionParameters.Select(FormatParameter));
+                : paired ? FormatPairedParameters(sectionParameters, declarationsOnly)
+                    : string.Join(", ", sectionParameters.Select(FormatParameter));
+            if (declarationsOnly)
+            {
+                sb.AppendLine($"void {name}({parameters});");
+                return;
+            }
+
             sb.AppendLine($"// {name}");
             sb.AppendLine($"void {name}({parameters})");
             sb.AppendLine("{");
@@ -1074,7 +1109,7 @@ namespace Puma
             sb.AppendLine();
         }
 
-        private static void EmitMain(List<Node> ast, StringBuilder sb)
+        private static void EmitMain(List<Node> ast, StringBuilder sb, string entryPoint = "int main()")
         {
             var (initIndex, initSection) = FindSection(ast, Section.Initialize);
             var (finalIndex, finalSection) = FindSection(ast, Section.Finalize);
@@ -1098,7 +1133,7 @@ namespace Puma
             }
 
             sb.AppendLine("// start");
-            sb.AppendLine("int main()");
+            sb.AppendLine(entryPoint);
             sb.AppendLine("{");
             if (initIndex >= 0 && initSection != null)
             {
@@ -1182,9 +1217,10 @@ namespace Puma
             sb.AppendLine();
         }
 
-        private static void EmitTypes(List<Node> ast, List<Node> typeDeclarations, StringBuilder sb)
+        private static void EmitTypes(List<Node> ast, List<Node> typeDeclarations, StringBuilder sb,
+            StringBuilder? definitions = null, IReadOnlyDictionary<string, ExternalSymbol>? symbols = null)
         {
-            var (initIndex, _) = FindSection(ast, Section.Initialize);
+            var (initIndex, initSection) = FindSection(ast, Section.Initialize);
             var initializeStatements = initIndex >= 0 ? CollectStatements(ast, initIndex + 1) : new List<Node>();
 
             foreach (var node in typeDeclarations.Where(n => GetTypeDeclarationKind(n) == "type"))
@@ -1193,9 +1229,9 @@ namespace Puma
                 var baseTypeName = GetTypeBaseTypeName(node);
                 var isValueType = baseTypeName == "value";
                 var bases = new List<string>();
-                if (!isValueType && !string.IsNullOrWhiteSpace(baseTypeName))
+                if (!isValueType && !string.IsNullOrWhiteSpace(baseTypeName) && !(definitions != null && baseTypeName == "object"))
                 {
-                    var baseName = ToCppQualifiedName(baseTypeName);
+                    var baseName = ResolvePairedTypeName(baseTypeName, symbols);
                     if (!(string.Equals(baseName, "object", StringComparison.OrdinalIgnoreCase) && GetTypeTraitNames(node).Count > 0))
                     {
                         bases.Add($"public {baseName}");
@@ -1204,10 +1240,16 @@ namespace Puma
 
                 foreach (var trait in GetTypeTraitNames(node))
                 {
-                    bases.Add($"public {ToCppQualifiedName(trait)}");
+                    bases.Add($"public {ResolvePairedTypeName(trait, symbols)}");
                 }
 
                 var inheritance = bases.Count > 0 ? $" : {string.Join(", ", bases)}" : string.Empty;
+                if (definitions != null)
+                {
+                    EmitPairedType(ast, node, sb, definitions, name, isValueType, inheritance, initSection, initializeStatements);
+                    continue;
+                }
+
                 sb.AppendLine($"{(isValueType ? "struct" : "class")} {name}{inheritance}");
                 sb.AppendLine("{");
                 if (initializeStatements.Count > 0)
@@ -1228,14 +1270,20 @@ namespace Puma
             }
         }
 
-        private static void EmitTraits(List<Node> ast, List<Node> typeDeclarations, StringBuilder sb)
+        private static void EmitTraits(List<Node> ast, List<Node> typeDeclarations, StringBuilder sb, StringBuilder? definitions = null)
         {
-            var (initIndex, _) = FindSection(ast, Section.Initialize);
+            var (initIndex, initSection) = FindSection(ast, Section.Initialize);
             var initializeStatements = initIndex >= 0 ? CollectStatements(ast, initIndex + 1) : new List<Node>();
 
             foreach (var node in typeDeclarations.Where(n => GetTypeDeclarationKind(n) == "trait"))
             {
                 var name = ToCppQualifiedName(GetTypeDeclarationName(node)) ?? "Trait";
+                if (definitions != null)
+                {
+                    EmitPairedType(ast, node, sb, definitions, name, isValueType: false, string.Empty, initSection, initializeStatements);
+                    continue;
+                }
+
                 sb.AppendLine($"class {name}");
                 sb.AppendLine("{");
                 if (initializeStatements.Count > 0)
@@ -1360,7 +1408,7 @@ namespace Puma
             }
         }
 
-        private static bool EmitTypeProperties(Node node, StringBuilder sb, string indent, List<Node> ast)
+        private static bool EmitTypeProperties(Node node, StringBuilder sb, string indent, List<Node> ast, bool paired = false)
         {
             var protectedProperties = new List<Node>();
             var publicProperties = new List<Node>();
@@ -1379,8 +1427,8 @@ namespace Puma
             }
 
             var declarations = ast.Concat(GetTypeFunctions(node));
-            EmitPropertiesForAccess(protectedProperties, "protected", sb, indent, declarations);
-            EmitPropertiesForAccess(publicProperties, "public", sb, indent, declarations);
+            EmitPropertiesForAccess(protectedProperties, "protected", sb, indent, declarations, paired);
+            EmitPropertiesForAccess(publicProperties, "public", sb, indent, declarations, paired);
 
             if ((protectedProperties.Count > 0 || publicProperties.Count > 0) && GetTypeFunctions(node).Count > 0)
             {
@@ -1390,7 +1438,7 @@ namespace Puma
             return protectedProperties.Count > 0 && publicProperties.Count == 0;
         }
 
-        private static void EmitPropertiesForAccess(List<Node> properties, string access, StringBuilder sb, string indent, IEnumerable<Node> declarations)
+        private static void EmitPropertiesForAccess(List<Node> properties, string access, StringBuilder sb, string indent, IEnumerable<Node> declarations, bool paired)
         {
             if (properties.Count == 0)
             {
@@ -1401,21 +1449,23 @@ namespace Puma
             sb.AppendLine($"{indent}{access}:");
             foreach (var property in properties)
             {
-                var value = FormatInitializer(GetPropertyValueExpression(property), declarations);
-                var modifiers = GetPropertyModifiers(property).Contains("constant") ? "const " : string.Empty;
-                sb.AppendLine($"{indent}{modifiers}auto {GetPropertyName(property)} = {value};");
+                var expression = GetPropertyValueExpression(property);
+                var (type, value) = paired ? GetPairedPropertyInitializer(expression, declarations)
+                    : ("auto", FormatInitializer(expression, declarations));
+                var modifiers = GetPropertyModifiers(property).Contains(paired ? "const" : "constant") ? "const " : string.Empty;
+                sb.AppendLine($"{indent}{modifiers}{type} {GetPropertyName(property)} = {value};");
             }
         }
 
-        private static void EmitTypeFunctions(Node node, StringBuilder sb, string indent, bool hasPublicAccess = false)
+        private static void EmitTypeFunctions(Node node, StringBuilder sb, string indent, bool hasPublicAccess = false,
+            StringBuilder? definitions = null, string? ownerName = null)
         {
             var protectedFunctions = new List<Node>();
             var publicFunctions = new List<Node>();
 
             foreach (var function in GetTypeFunctions(node))
             {
-                if (GetFunctionModifiers(function).Contains("private")
-                    || GetFunctionModifiers(function).Contains("internal"))
+                if (!IsExportedFunction(function))
                 {
                     protectedFunctions.Add(function);
                 }
@@ -1425,11 +1475,13 @@ namespace Puma
                 }
             }
 
-            EmitFunctionsForAccess(protectedFunctions, "protected", sb, indent);
-            EmitFunctionsForAccess(publicFunctions, "public", sb, indent, emitAccessLabel: !hasPublicAccess || protectedFunctions.Count > 0);
+            EmitFunctionsForAccess(protectedFunctions, "protected", sb, indent, definitions, ownerName);
+            EmitFunctionsForAccess(publicFunctions, "public", sb, indent, definitions, ownerName,
+                emitAccessLabel: !hasPublicAccess || protectedFunctions.Count > 0);
         }
 
-        private static void EmitFunctionsForAccess(List<Node> functions, string access, StringBuilder sb, string indent, bool emitAccessLabel = true)
+        private static void EmitFunctionsForAccess(List<Node> functions, string access, StringBuilder sb, string indent,
+            StringBuilder? definitions, string? ownerName, bool emitAccessLabel = true)
         {
             if (functions.Count == 0)
             {
@@ -1444,6 +1496,17 @@ namespace Puma
 
             foreach (var function in functions)
             {
+                if (definitions != null)
+                {
+                    sb.AppendLine($"{indent}{FormatFunctionSignature(function, isMember: true, paired: true, includeDefaults: true)};");
+                    definitions.AppendLine(FormatFunctionSignature(function, isMember: true, paired: true, ownerName: ownerName));
+                    definitions.AppendLine("{");
+                    EmitStatements(GetFunctionBody(function) ?? new List<Node>(), definitions, "    ");
+                    definitions.AppendLine("}");
+                    definitions.AppendLine();
+                    continue;
+                }
+
                 sb.AppendLine($"{indent}{FormatFunctionSignature(function, isMember: true)}");
                 sb.AppendLine($"{indent}{{");
                 EmitStatements(GetFunctionBody(function) ?? new List<Node>(), sb, indent + "    ");

@@ -2,6 +2,8 @@ General notes
 
 Recent updates
 
+- Completed task 2 of [paired C++ header and source generation](doc/CppHeaderGeneration.md): added opt-in AST-based emission of a guarded header and a matching translation unit with out-of-line definitions. Added three exact-output compiler tests covering method defaults, constructor defaults and visibility, and start-only output. The solution builds and all 533 tests pass. CLI file writing and native compile/link validation are pending.
+
 - Completed task 1 of [paired C++ header and source generation](doc/CppHeaderGeneration.md): added `HeaderCode` to the code-generation result and consolidated free-function and member-function signature rendering without changing existing C++ output. The solution builds and all 530 tests pass. Header emission and its regression tests are pending.
 
 - Documented the design and implementation checklist for [paired C++ header and source generation](doc/CppHeaderGeneration.md). Compiler and test changes are pending.
