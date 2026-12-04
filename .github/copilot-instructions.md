@@ -36,3 +36,6 @@
 
 ## C++ API Updates
 - The updated PumaFile C++ API uses `PumaFile::Text::Open()` and `PumaFile::Text::Close()`, with capital O and C.
+
+## Documentation Guidelines
+- For `doc/LineCounts.md`, align the Markdown table delimiters so each column has a consistent width across rows, and right-align numeric cells.
