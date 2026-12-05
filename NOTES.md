@@ -2,6 +2,8 @@ General notes
 
 Recent updates
 
+- Moved the [paired C++ generation checklist](CppHeaderGeneration.md) next to this file to keep compiler implementation notes separate from the `doc` folder.
+
 - Added C++ `#line` directives to CLI-generated `.cpp` and `.hpp` files so Clang reports the original `.puma` path and line for mapped code. Clang's columns and excerpts may still reflect generated C++. Regression tests verify diagnostics originating in both files, including a Puma filename with a space. The solution builds and all 540 tests pass with no skips.
 
 - Preserved explicit Puma `const` parameter modifiers in generated C++ declarations and definitions. Added exact paired-output coverage for `FunctionsAndProperties.puma`'s `Add` signature and retained the parser regression that rejects reassignment of a const parameter. The solution builds and all 538 tests pass.
@@ -12,19 +14,19 @@ Recent updates
 
 - Shortened generated C++ header guards to use the sanitized header base name and an eight-character hexadecimal hash suffix. Updated paired-output and CLI tests, including a filename with spaces. The solution builds and all 536 tests pass.
 
-- Completed task 6 of [paired C++ header and source generation](doc/CppHeaderGeneration.md): added a native regression that compiles the generated `Counter.cpp` and a separate consumer including only `Counter.hpp`, links their objects, and checks that `Next(41)` returns `42`. The solution builds and all 536 tests pass with no skips. All six checklist tasks are complete.
+- Completed task 6 of [paired C++ header and source generation](CppHeaderGeneration.md): added a native regression that compiles the generated `Counter.cpp` and a separate consumer including only `Counter.hpp`, links their objects, and checks that `Next(41)` returns `42`. The solution builds and all 536 tests pass with no skips. All six checklist tasks are complete.
 
-- Completed task 5 of [paired C++ header and source generation](doc/CppHeaderGeneration.md): the original `Counter` fixture now checks both generated files. Added exact-output regressions for an initialize-only module with no `main` and for mixed Puma `.hpp` and explicit native `.h` imports. The solution builds and all 535 tests pass with no skips. Separate C++ consumer validation is pending.
+- Completed task 5 of [paired C++ header and source generation](CppHeaderGeneration.md): the original `Counter` fixture now checks both generated files. Added exact-output regressions for an initialize-only module with no `main` and for mixed Puma `.hpp` and explicit native `.h` imports. The solution builds and all 535 tests pass with no skips. Separate C++ consumer validation is pending.
 
-- Completed task 4 of [paired C++ header and source generation](doc/CppHeaderGeneration.md): resolved Puma imports and the direct `.puma` codegen fallback now use `.hpp` paths. Updated the corresponding compiler and CLI fixtures without changing explicit native header imports. The solution builds and all 533 tests pass with no skips.
+- Completed task 4 of [paired C++ header and source generation](CppHeaderGeneration.md): resolved Puma imports and the direct `.puma` codegen fallback now use `.hpp` paths. Updated the corresponding compiler and CLI fixtures without changing explicit native header imports. The solution builds and all 533 tests pass with no skips.
 
-- Completed task 3 of [paired C++ header and source generation](doc/CppHeaderGeneration.md): normal and `-emit-c` invocations now write sibling `.hpp` and `.cpp` files through one path. Updated CLI tests to verify both artifacts, that emit-only mode skips Clang, and that normal mode passes only the generated `.cpp` to Clang. The solution builds and all 533 tests pass. Puma import paths are unchanged pending task 4.
+- Completed task 3 of [paired C++ header and source generation](CppHeaderGeneration.md): normal and `-emit-c` invocations now write sibling `.hpp` and `.cpp` files through one path. Updated CLI tests to verify both artifacts, that emit-only mode skips Clang, and that normal mode passes only the generated `.cpp` to Clang. The solution builds and all 533 tests pass. Puma import paths are unchanged pending task 4.
 
-- Completed task 2 of [paired C++ header and source generation](doc/CppHeaderGeneration.md): added opt-in AST-based emission of a guarded header and a matching translation unit with out-of-line definitions. Added three exact-output compiler tests covering method defaults, constructor defaults and visibility, and start-only output. The solution builds and all 533 tests pass. CLI file writing and native compile/link validation are pending.
+- Completed task 2 of [paired C++ header and source generation](CppHeaderGeneration.md): added opt-in AST-based emission of a guarded header and a matching translation unit with out-of-line definitions. Added three exact-output compiler tests covering method defaults, constructor defaults and visibility, and start-only output. The solution builds and all 533 tests pass. CLI file writing and native compile/link validation are pending.
 
-- Completed task 1 of [paired C++ header and source generation](doc/CppHeaderGeneration.md): added `HeaderCode` to the code-generation result and consolidated free-function and member-function signature rendering without changing existing C++ output. The solution builds and all 530 tests pass. Header emission and its regression tests are pending.
+- Completed task 1 of [paired C++ header and source generation](CppHeaderGeneration.md): added `HeaderCode` to the code-generation result and consolidated free-function and member-function signature rendering without changing existing C++ output. The solution builds and all 530 tests pass. Header emission and its regression tests are pending.
 
-- Documented the design and implementation checklist for [paired C++ header and source generation](doc/CppHeaderGeneration.md). Compiler and test changes are pending.
+- Documented the design and implementation checklist for [paired C++ header and source generation](CppHeaderGeneration.md). Compiler and test changes are pending.
 
 - Added exact C++ output tests for the supplied `Counter is value` example and for value-type member visibility. A direct `is value` declaration now emits a C++ `struct` without a `value` base. Puma private and default properties remain protected, and public methods retain public access without a redundant label in `Counter`. The solution builds and all 530 tests passed with no skips.
 
