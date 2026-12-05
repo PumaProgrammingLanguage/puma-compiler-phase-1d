@@ -359,8 +359,8 @@ MigrationBackup/
 # Ionide (cross platform F# VS Code tools) working folder
 .ionide/
 
-# Fody - auto-generated XML schema
-ExampleCode/*.c
+# Generated Puma example outputs
 ExampleCode/*.o
 ExampleCode/*.exe
 ExampleCode/*.cpp
+ExampleCode/*.hpp

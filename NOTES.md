@@ -2,6 +2,8 @@ General notes
 
 Recent updates
 
+- Kept generated `ExampleCode` executables and C++ outputs out of version control. The local build artifacts and the checked-in example sources remain in place.
+
 - Moved the [paired C++ generation checklist](planning/CppHeaderGeneration.md) and [remaining tasks](planning/REMAINING_TASKS.md) into `planning` to keep compiler implementation notes separate from the `doc` folder.
 
 - Added C++ `#line` directives to CLI-generated `.cpp` and `.hpp` files so Clang reports the original `.puma` path and line for mapped code. Clang's columns and excerpts may still reflect generated C++. Regression tests verify diagnostics originating in both files, including a Puma filename with a space. The solution builds and all 540 tests pass with no skips.
