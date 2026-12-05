@@ -2,6 +2,8 @@ General notes
 
 Recent updates
 
+- Recalculated the monthly [line counts](doc/LineCounts.md) with Documentation limited to `doc/`, root-level Markdown, `LICENSE`, and `index.html`. The December 2026 snapshot at `2c391ae` counts 42,951 documentation newline bytes, 21,205 code lines, and 65,616 total newline bytes. Uncommitted changes are excluded.
+
 - Kept generated `ExampleCode` executables and C++ outputs out of version control. The local build artifacts and the checked-in example sources remain in place.
 
 - Moved the [paired C++ generation checklist](planning/CppHeaderGeneration.md) and [remaining tasks](planning/REMAINING_TASKS.md) into `planning` to keep compiler implementation notes separate from the `doc` folder.
