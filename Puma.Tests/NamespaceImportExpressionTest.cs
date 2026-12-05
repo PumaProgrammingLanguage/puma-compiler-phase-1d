@@ -274,7 +274,7 @@ namespace test
                 output.GetAwaiter().GetResult();
                 Assert.AreEqual(0, process.ExitCode, error.GetAwaiter().GetResult());
                 const string expected = "#include \"main.hpp\"\n\n#include \"Acme/Tools.hpp\"\n\nstatic decltype(Acme::Tools::Count()) value = Acme::Tools::Count();\n\n// start\nint main()\n{\n    return 0;\n}";
-                Assert.AreEqual(GeneratedCppExpectations.Disclaimer + expected, Normalize(File.ReadAllText(Path.ChangeExtension(sourcePath, ".cpp"))));
+                Assert.AreEqual(GeneratedCppExpectations.Disclaimer + expected, Normalize(GeneratedCppExpectations.WithoutLineDirectives(File.ReadAllText(Path.ChangeExtension(sourcePath, ".cpp")))));
                 if (!emitOnly)
                 {
                     using var executable = Process.Start(new ProcessStartInfo { FileName = executablePath, UseShellExecute = false });

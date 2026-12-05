@@ -118,9 +118,11 @@ namespace Puma
         private int _currentIndentLevel;
         private int? _enumSectionIndent;
         private string? _currentEnumName;
+        private SourceSpan? _currentEnumSpan;
         private List<EnumMemberInfo> _currentEnumMemberDeclarations = new();
         private int? _recordSectionIndent;
         private string? _currentRecordName;
+        private SourceSpan? _currentRecordSpan;
         private int? _currentRecordPackSize;
         private List<RecordMemberInfo> _currentRecordMemberDeclarations = new();
         private int? _propertiesSectionIndent;
@@ -584,6 +586,7 @@ namespace Puma
                         ? _pendingLeadingBlankLines
                         : Math.Max(0, _pendingLeadingBlankLines - 1);
                     _currentSectionNode = Node.CreateSection(next, leadingBlankLines);
+                    _currentSectionNode.SourceSpan = GetTokenSpan(t, t);
                     _pendingLeadingBlankLines = 0;
                     ast.Add(_currentSectionNode);
                     return true;
@@ -788,7 +791,9 @@ namespace Puma
 
             if (isDelegate)
             {
-                ast.Add(Node.CreateDelegateDeclaration(name, parameterList));
+                var declaration = Node.CreateDelegateDeclaration(name, parameterList);
+                declaration.SourceSpan = GetTokenSpan(tokens[0], tokens[^1]);
+                ast.Add(declaration);
                 _currentFunctionNode = null;
                 _currentFunctionBody.Clear();
                 _currentFunctionIsDelegate = true;
@@ -796,6 +801,7 @@ namespace Puma
             }
 
             _currentFunctionNode = Node.CreateFunctionDeclaration(name, returnType, Array.Empty<Node>(), parameterList, functionModifiers);
+            _currentFunctionNode.SourceSpan = GetTokenSpan(tokens[0], tokens[^1]);
             _currentFunctionBody = new List<Node>();
             _currentFunctionIsDelegate = false;
 
@@ -868,6 +874,7 @@ namespace Puma
             CurrentSection = Section.Start;
             _currentFileKind = FileDeclarationKind.Module;
             _currentSectionNode = Node.CreateSection(Section.Start);
+            _currentSectionNode.SourceSpan = token is { } first ? GetTokenSpan(first, first) : null;
             ast.Add(_currentSectionNode);
             ParseStart(token);
         }
@@ -1001,6 +1008,7 @@ namespace Puma
                 if (!string.IsNullOrWhiteSpace(name))
                 {
                     _currentEnumName = name;
+                    _currentEnumSpan = GetTokenSpan(headerTokens[0], headerTokens[^1]);
                     _currentEnumMemberDeclarations = new List<EnumMemberInfo>();
                 }
                 return;
@@ -1029,7 +1037,12 @@ namespace Puma
                     throw CreateParserException($"Enum member '{memberName}' is missing the initializer expression.", memberTokens[equalsIndex]);
                 }
 
-                _currentEnumMemberDeclarations.Add(new EnumMemberInfo { Name = memberName, ValueExpression = valueExpression });
+                _currentEnumMemberDeclarations.Add(new EnumMemberInfo
+                {
+                    Name = memberName,
+                    ValueExpression = valueExpression,
+                    SourceSpan = GetTokenSpan(memberTokens[0], memberTokens[^1])
+                });
                 return;
             }
 
@@ -1077,6 +1090,7 @@ namespace Puma
                 if (!string.IsNullOrWhiteSpace(name))
                 {
                     _currentRecordName = name;
+                    _currentRecordSpan = GetTokenSpan(headerTokens[0], headerTokens[^1]);
                     _currentRecordMemberDeclarations = new List<RecordMemberInfo>();
                     _currentRecordPackSize = null;
 
@@ -1128,7 +1142,8 @@ namespace Puma
                     _currentRecordMemberDeclarations.Add(new RecordMemberInfo
                     {
                         Name = memberName,
-                        ValueExpression = valueExpression
+                        ValueExpression = valueExpression,
+                        SourceSpan = GetTokenSpan(memberTokens[0], memberTokens[^1])
                     });
                 }
                 return;
@@ -1205,7 +1220,7 @@ namespace Puma
             if (token is LexerTokens t && t.Category == TokenCategory.Identifier && t.TokenText == "WriteLn"
                 && ReferenceEquals(GetStatementTarget(ast), ast))
             {
-                ParseWriteLineCall();
+                ParseWriteLineCall(t);
                 return;
             }
 
@@ -1328,7 +1343,7 @@ namespace Puma
             }
         }
 
-        private void ParseWriteLineCall()
+        private void ParseWriteLineCall(LexerTokens firstToken)
         {
             // Expect '(' followed by a string literal or identifier and ')'.
             var open = GetNextToken(_tokens);
@@ -1357,7 +1372,9 @@ namespace Puma
                 throw new InvalidOperationException("Expected ')' after WriteLn argument.");
             }
 
-            ast.Add(Node.CreateWriteLine(argument));
+            var statement = Node.CreateWriteLine(argument);
+            statement.SourceSpan = GetTokenSpan(firstToken, close.Value);
+            ast.Add(statement);
         }
 
         private static bool IsIgnorable(LexerTokens token)
@@ -1385,7 +1402,9 @@ namespace Puma
                 throw CreateParserException($"Missing {declarationKind} name.", firstToken);
             }
 
-            ast.Add(Node.CreateTypeDeclaration(declarationKind, name, null));
+            var declaration = Node.CreateTypeDeclaration(declarationKind, name, null);
+            declaration.SourceSpan = GetTokenSpan(tokens[0], tokens[^1]);
+            ast.Add(declaration);
         }
 
         private void ParseTypeDeclaration(LexerTokens firstToken, string declarationKind)
@@ -1455,7 +1474,9 @@ namespace Puma
                 }
             }
 
-            ast.Add(Node.CreateTypeDeclaration(declarationKind, name, baseType, traits));
+            var declaration = Node.CreateTypeDeclaration(declarationKind, name, baseType, traits);
+            declaration.SourceSpan = GetTokenSpan(tokens[0], tokens[^1]);
+            ast.Add(declaration);
         }
 
         private List<LexerTokens> ReadTokensUntilEol(LexerTokens firstToken)
@@ -2261,7 +2282,9 @@ namespace Puma
                 return;
             }
 
-            ast.Add(Node.CreateEnumDeclaration(_currentEnumName, _currentEnumMemberDeclarations));
+            var declaration = Node.CreateEnumDeclaration(_currentEnumName, _currentEnumMemberDeclarations);
+            declaration.SourceSpan = _currentEnumSpan;
+            ast.Add(declaration);
             _currentEnumName = null;
             _currentEnumMemberDeclarations = new List<EnumMemberInfo>();
         }
@@ -2273,7 +2296,9 @@ namespace Puma
                 return;
             }
 
-            ast.Add(Node.CreateRecordDeclaration(_currentRecordName, _currentRecordPackSize, _currentRecordMemberDeclarations));
+            var declaration = Node.CreateRecordDeclaration(_currentRecordName, _currentRecordPackSize, _currentRecordMemberDeclarations);
+            declaration.SourceSpan = _currentRecordSpan;
+            ast.Add(declaration);
             _currentRecordName = null;
             _currentRecordPackSize = null;
             _currentRecordMemberDeclarations = new List<RecordMemberInfo>();
@@ -2315,6 +2340,7 @@ namespace Puma
                 if (!string.IsNullOrWhiteSpace(name))
                 {
                     var node = Node.CreatePropertyDeclaration(name, ParseExpression(coreValueTokens), modifiers);
+                    node.SourceSpan = GetTokenSpan(tokens[0], tokens[^1]);
                     ast.Add(node);
                     if (modifiers.Contains("optional"))
                     {
@@ -2465,7 +2491,6 @@ namespace Puma
 
         private void ParseStatement(LexerTokens firstToken, List<Node> target)
         {
-            var startCount = target.Count;
             var tokens = ReadTokensUntilEol(firstToken);
             while (tokens.Count > 0
                 && (tokens[^1].Category == TokenCategory.Punctuation
@@ -2480,6 +2505,19 @@ namespace Puma
                 return;
             }
 
+            var startCount = target.Count;
+            ParseStatementTokens(tokens, target, startCount);
+            for (var i = startCount; i < target.Count; i++)
+            {
+                target[i].SourceSpan ??= GetTokenSpan(tokens[0], tokens[^1]);
+            }
+        }
+
+        private static SourceSpan GetTokenSpan(LexerTokens first, LexerTokens last) =>
+            new(first.StartLine, first.StartColumn, last.StartLine, last.StartColumn + last.TokenText.Length);
+
+        private void ParseStatementTokens(List<LexerTokens> tokens, List<Node> target, int startCount)
+        {
             if (TryParseMatchStatement(tokens, target))
             {
                 SetPendingBlockTarget(target, startCount);

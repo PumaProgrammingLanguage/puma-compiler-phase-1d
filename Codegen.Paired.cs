@@ -26,16 +26,16 @@ namespace Puma
     {
         private static CodeGenerationResult GeneratePair(List<Node> ast, string headerFileName, HashSet<string> includes,
             List<Node> typeDeclarations, HashSet<Node> typeProperties, HashSet<Node> typeFunctions, string? moduleName,
-            IReadOnlyDictionary<string, ExternalSymbol> symbols)
+            IReadOnlyDictionary<string, ExternalSymbol> symbols, string? pumaSourcePath)
         {
             if (string.IsNullOrWhiteSpace(headerFileName) || headerFileName.IndexOfAny(['"', '\r', '\n', '\\', '/']) >= 0)
             {
                 throw new ArgumentException("The generated header name must be a C++ include filename, not a path.", nameof(headerFileName));
             }
 
-            var interfaceBody = new StringBuilder();
-            var memberDefinitions = new StringBuilder();
-            var implementationBody = new StringBuilder();
+            var interfaceBody = new CppOutput(mapLines: pumaSourcePath != null);
+            var memberDefinitions = interfaceBody.CreateBuffer();
+            var implementationBody = interfaceBody.CreateBuffer();
             var functions = ast.Where(node => node.Kind == NodeKind.FunctionDeclaration && !typeFunctions.Contains(node)).ToList();
             var exportedFunctions = functions.Where(IsExportedFunction).ToList();
             var publicGlobals = ast.Where(node => node.Kind == NodeKind.PropertyDeclaration && !typeProperties.Contains(node)
@@ -49,12 +49,12 @@ namespace Puma
             EmitDelegates(ast, interfaceBody, paired: true);
             foreach (var global in publicGlobals)
             {
-                interfaceBody.AppendLine(FormatPairedGlobal(global, ast, hasStart, declaration: true));
+                interfaceBody.AppendMappedLine(FormatPairedGlobal(global, ast, hasStart, declaration: true), global.SourceSpan);
             }
             if (publicGlobals.Count > 0) interfaceBody.AppendLine();
             foreach (var function in exportedFunctions)
             {
-                interfaceBody.AppendLine(FormatFunctionSignature(function, isMember: false, paired: true, includeDefaults: true) + ";");
+                interfaceBody.AppendMappedLine(FormatFunctionSignature(function, isMember: false, paired: true, includeDefaults: true) + ";", function.SourceSpan);
             }
             if (exportedFunctions.Count > 0) interfaceBody.AppendLine();
             EmitInitializeFinalize(ast, interfaceBody, paired: true, declarationsOnly: true);
@@ -62,7 +62,7 @@ namespace Puma
             var privateFunctions = functions.Where(function => !IsExportedFunction(function)).ToList();
             foreach (var function in privateFunctions)
             {
-                implementationBody.AppendLine("static " + FormatFunctionSignature(function, isMember: false, paired: true, includeDefaults: true) + ";");
+                implementationBody.AppendMappedLine("static " + FormatFunctionSignature(function, isMember: false, paired: true, includeDefaults: true) + ";", function.SourceSpan);
             }
             if (privateFunctions.Count > 0) implementationBody.AppendLine();
             EmitGlobals(ast, implementationBody, typeProperties, paired: true);
@@ -87,21 +87,21 @@ namespace Puma
             AddPairedIncludes(sourceIncludes, privateFunctions, implementationLayout);
             sourceIncludes.ExceptWith(headerIncludes);
 
-            var headerContents = new StringBuilder();
+            var headerContents = interfaceBody.CreateBuffer();
             EmitIncludes(headerContents, headerIncludes);
             AppendScopedCpp(headerContents, interfaceBody, moduleName);
-            var headerIdentity = $"{headerFileName}\n{headerContents}".ReplaceLineEndings("\n");
+            var headerIdentity = $"{headerFileName}\n{headerContents.GetUnmappedText()}".ReplaceLineEndings("\n");
             var headerId = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(headerIdentity)));
             var guardName = Regex.Replace(Path.GetFileNameWithoutExtension(headerFileName), "[^A-Za-z0-9]+", "_").Trim('_').ToUpperInvariant();
             if (guardName.Length == 0) guardName = "HEADER";
             else if (char.IsAsciiDigit(guardName[0])) guardName = $"FILE_{guardName}";
             var guard = $"{guardName}_PUMA_{headerId[..8]}";
-            var header = CreateGeneratedFile().AppendLine($"#ifndef {guard}").AppendLine($"#define {guard}").AppendLine();
+            var header = CreateGeneratedFile(interfaceBody.CreateBuffer()).AppendLine($"#ifndef {guard}").AppendLine($"#define {guard}").AppendLine();
             header.Append(headerContents);
             if (interfaceBody.Length > 0) header.AppendLine();
             header.AppendLine($"#endif // {guard}");
 
-            var source = CreateGeneratedFile().AppendLine($"#include \"{headerFileName}\"").AppendLine();
+            var source = CreateGeneratedFile(interfaceBody.CreateBuffer()).AppendLine($"#include \"{headerFileName}\"").AppendLine();
             EmitIncludes(source, sourceIncludes);
             if (moduleName != null && hasStart)
             {
@@ -118,17 +118,19 @@ namespace Puma
                 EmitMain(ast, source);
             }
 
-            return new CodeGenerationResult(source.ToString(), header.ToString(),
+            var generatedDirectory = pumaSourcePath == null ? null : Path.GetDirectoryName(pumaSourcePath);
+            var headerPath = generatedDirectory == null ? headerFileName : Path.Combine(generatedDirectory, headerFileName);
+            return new CodeGenerationResult(source.Render(pumaSourcePath, Path.ChangeExtension(headerPath, ".cpp")), header.Render(pumaSourcePath, headerPath),
                 GetRequiredRuntimeLibraries(headerIncludes.Concat(sourceIncludes)));
         }
 
-        private static StringBuilder CreateGeneratedFile() => new StringBuilder()
+        private static CppOutput CreateGeneratedFile(CppOutput output) => output
             .AppendLine("// This file was generated by the Puma Programming Language compiler.")
             .AppendLine("// Compiler author: Anthony Burchfield.")
             .AppendLine("// Manual changes may be overwritten when this file is regenerated.")
             .AppendLine();
 
-        private static void AppendScopedCpp(StringBuilder destination, StringBuilder body, string? namespaceName)
+        private static void AppendScopedCpp(CppOutput destination, CppOutput body, string? namespaceName)
         {
             if (body.Length == 0) return;
 
@@ -242,20 +244,22 @@ namespace Puma
             return $"{(exported ? string.Empty : "static ")}{constant}{type} {name} = {initializer};";
         }
 
-        private static void EmitPairedType(List<Node> ast, Node node, StringBuilder header, StringBuilder source, string qualifiedName,
+        private static void EmitPairedType(List<Node> ast, Node node, CppOutput header, CppOutput source, string qualifiedName,
             bool isValueType, string inheritance, Node? initializeSection, List<Node> initializeStatements)
         {
-            var classBody = new StringBuilder();
+            var classBody = header.CreateBuffer();
             var separator = qualifiedName.LastIndexOf("::", StringComparison.Ordinal);
             var namespaceName = separator < 0 ? null : qualifiedName[..separator];
             var name = separator < 0 ? qualifiedName : qualifiedName[(separator + 2)..];
-            classBody.AppendLine($"{(isValueType ? "struct" : "class")} {name}{inheritance}").AppendLine("{");
+            classBody.AppendMappedLine($"{(isValueType ? "struct" : "class")} {name}{inheritance}", node.SourceSpan);
+            classBody.AppendLine("{");
             if (initializeSection != null)
             {
                 if (!isValueType) classBody.AppendLine("public:");
                 var parameters = GetSectionParameterList(initializeSection);
-                classBody.AppendLine($"    {name}({FormatPairedParameters(parameters, includeDefaults: true)});");
-                source.AppendLine($"{qualifiedName}::{name}({FormatPairedParameters(parameters, includeDefaults: false)})").AppendLine("{");
+                classBody.AppendMappedLine($"    {name}({FormatPairedParameters(parameters, includeDefaults: true)});", initializeSection.SourceSpan);
+                source.AppendMappedLine($"{qualifiedName}::{name}({FormatPairedParameters(parameters, includeDefaults: false)})", initializeSection.SourceSpan);
+                source.AppendLine("{");
                 var names = GetTypeProperties(node).Select(GetPropertyName).Concat(parameters.Select(parameter => parameter.Name))
                     .ToHashSet(StringComparer.Ordinal);
                 EmitStatementsWithLocalDeclarations(initializeStatements, source, "    ", names, ast);

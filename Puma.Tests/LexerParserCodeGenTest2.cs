@@ -366,7 +366,7 @@ int main()
                 process.WaitForExit();
                 output.GetAwaiter().GetResult();
                 var standardError = error.GetAwaiter().GetResult();
-                Assert.AreEqual(GeneratedCppExpectations.Disclaimer + expected, Normalize(File.ReadAllText(Path.ChangeExtension(sourcePath, ".cpp"))).Trim());
+                Assert.AreEqual(GeneratedCppExpectations.Disclaimer + expected, Normalize(GeneratedCppExpectations.WithoutLineDirectives(File.ReadAllText(Path.ChangeExtension(sourcePath, ".cpp")))).Trim());
                 if (validRoot)
                 {
                     Assert.AreEqual(0, process.ExitCode, standardError);
@@ -432,7 +432,7 @@ int main()
                 process.WaitForExit();
                 output.GetAwaiter().GetResult();
                 var standardError = error.GetAwaiter().GetResult();
-                Assert.AreEqual(GeneratedCppExpectations.Disclaimer + Normalize(expected).Trim(), Normalize(File.ReadAllText(Path.ChangeExtension(sourcePath, ".cpp"))).Trim());
+                Assert.AreEqual(GeneratedCppExpectations.Disclaimer + Normalize(expected).Trim(), Normalize(GeneratedCppExpectations.WithoutLineDirectives(File.ReadAllText(Path.ChangeExtension(sourcePath, ".cpp")))).Trim());
                 Assert.AreEqual(0, process.ExitCode, standardError);
                 using var executable = Process.Start(new ProcessStartInfo
                 {
@@ -623,10 +623,44 @@ int main()
 
                 Assert.AreEqual(0, process.ExitCode, error.GetAwaiter().GetResult());
                 var expected = $"#include \"{fileName}.hpp\"\n\n#include <cstdint>\n\n// start\nint main()\n{{\n    auto value = (int64_t)42;\n    return 0;\n}}";
-                Assert.AreEqual(GeneratedCppExpectations.Disclaimer + expected, Normalize(File.ReadAllText(Path.ChangeExtension(sourcePath, ".cpp"))).TrimEnd());
+                var cpp = Normalize(File.ReadAllText(Path.ChangeExtension(sourcePath, ".cpp")));
+                Assert.AreEqual(GeneratedCppExpectations.Disclaimer + expected, GeneratedCppExpectations.WithoutLineDirectives(cpp).TrimEnd());
+                StringAssert.Contains(cpp, $"#line 2 \"{sourcePath.Replace('\\', '/')}\"\n    auto value = (int64_t)42;");
                 StringAssert.Matches(Normalize(File.ReadAllText(Path.ChangeExtension(sourcePath, ".hpp"))),
                     new System.Text.RegularExpressions.Regex($@"\A{System.Text.RegularExpressions.Regex.Escape(GeneratedCppExpectations.Disclaimer)}#ifndef ({guardName}_PUMA_[0-9A-F]{{8}})\n#define \1\n\n#endif // \1\n\z"));
                 Assert.IsFalse(File.Exists(objectPath));
+            }
+            finally
+            {
+                Directory.Delete(directory, recursive: true);
+            }
+        }
+
+        [TestMethod]
+        [DataRow("functions\n    Check()\n        MissingFunction()\n", ".cpp", 3, "    MissingFunction();", "MissingFunction")]
+        [DataRow("functions\n    Check() UnknownType\n        return 0\n", ".hpp", 2, "UnknownType Check(void);", "UnknownType")]
+        public void Cli_ClangDiagnostics_ReportOriginalPumaLocation(string source, string extension, int line,
+            string expectedCpp, string invalidName)
+        {
+            var directory = Directory.CreateTempSubdirectory("PumaTests-").FullName;
+            try
+            {
+                var sourcePath = Path.Combine(directory, "diagnostic sample.puma");
+                var reportedPath = sourcePath.Replace('\\', '/');
+                File.WriteAllText(sourcePath, source);
+                var startInfo = CreatePumaProcess(sourcePath, "-c", "-o", Path.Combine(directory, "output.obj"));
+                ConfigureX64LibraryPath(startInfo);
+                using var process = Process.Start(startInfo);
+                Assert.IsNotNull(process);
+                var error = process.StandardError.ReadToEndAsync();
+                process.WaitForExit();
+
+                Assert.AreNotEqual(0, process.ExitCode);
+                var stderr = error.GetAwaiter().GetResult().Replace('\\', '/');
+                StringAssert.Matches(stderr, new System.Text.RegularExpressions.Regex(
+                    $@"{System.Text.RegularExpressions.Regex.Escape(reportedPath)}:{line}:\d+: error: [^\r\n]*{invalidName}"));
+                var generated = Normalize(File.ReadAllText(Path.ChangeExtension(sourcePath, extension)));
+                StringAssert.Contains(generated, $"#line {line} \"{reportedPath}\"\n{expectedCpp}");
             }
             finally
             {

@@ -105,12 +105,14 @@ namespace Puma
     {
         public string Name { get; set; } = string.Empty;
         public ExpressionNode? ValueExpression { get; set; }
+        public SourceSpan? SourceSpan { get; set; }
     }
 
     internal sealed class RecordMemberInfo
     {
         public string Name { get; set; } = string.Empty;
         public ExpressionNode? ValueExpression { get; set; }
+        public SourceSpan? SourceSpan { get; set; }
     }
 
     internal sealed class RecordDeclarationAstNode : Node
@@ -130,7 +132,6 @@ namespace Puma
         public string? Target { get; set; }
         public string? Alias { get; set; }
         public bool IsFilePath { get; set; }
-        public SourceSpan? SourceSpan { get; set; }
         public ResolvedPumaImport? ResolvedImport { get; set; }
 
         public UseStatementAstNode()
@@ -354,6 +355,7 @@ namespace Puma
         }
         public NodeKind Kind { get; set; } = NodeKind.Section;
         public Section Section { get; set; } = Section.None;
+        public SourceSpan? SourceSpan { get; set; }
 
         public Node()
         {

@@ -92,7 +92,8 @@ namespace Puma
                 var externalSymbols = new PumaImportResolver().Resolve(ast, SourceFileName);
                 var cppSourceFileName = Path.ChangeExtension(SourceFileName, ".cpp");
                 var cppHeaderFileName = Path.ChangeExtension(SourceFileName, ".hpp");
-                var generated = codegen.GenerateResult(ast, externalSymbols, headerFileName: Path.GetFileName(cppHeaderFileName));
+                var generated = codegen.GenerateResult(ast, externalSymbols, headerFileName: Path.GetFileName(cppHeaderFileName),
+                    pumaSourcePath: Path.GetFullPath(SourceFileName));
                 var requiredRuntimeLibraries = generated.RequiredRuntimeLibraries;
 
                 if (Verbose)

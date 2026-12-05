@@ -2,6 +2,8 @@ General notes
 
 Recent updates
 
+- Added C++ `#line` directives to CLI-generated `.cpp` and `.hpp` files so Clang reports the original `.puma` path and line for mapped code. Clang's columns and excerpts may still reflect generated C++. Regression tests verify diagnostics originating in both files, including a Puma filename with a space. The solution builds and all 540 tests pass with no skips.
+
 - Preserved explicit Puma `const` parameter modifiers in generated C++ declarations and definitions. Added exact paired-output coverage for `FunctionsAndProperties.puma`'s `Add` signature and retained the parser regression that rejects reassignment of a const parameter. The solution builds and all 538 tests pass.
 
 - Added a generated-code disclaimer to emitted `.cpp` and `.hpp` files. It names the Puma Programming Language compiler, credits Anthony Burchfield as compiler author, and warns that regeneration may overwrite manual changes. Include guards are unchanged. The solution builds and all 537 tests pass with no skips.
