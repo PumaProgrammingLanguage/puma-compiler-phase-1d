@@ -9,6 +9,7 @@
 - Use `PUMA_STDLIB_ROOT` as the configured root for Puma standard libraries (lib and include). Install the compiler executable and required .NET files into `PUMA_STDLIB_ROOT` only when publishing, not during normal builds.
 - Puma standard-library String and Character `ToUTF8()` return non-NUL-terminated UTF-8 byte pointers. Always use `Size()` for byte length; do not assume NUL termination or use `strlen`/C-string APIs on these pointers.
 - Puma types declared with `is value` are value types and must emit C++ structs, not C++ classes or inheritance from a C++ `value` base. Preserve Puma property access rules in structs: default and private map to C++ protected, and public maps to C++ public. Public members can use implicit struct access when no protected block precedes them, as in the Counter fixture.
+- For generated Puma C++ include guards, put the sanitized original file base name first, then `_PUMA_`, then an eight-character hexadecimal hash (for example `ASSIGNMENTS03_PUMA_6FE6F9F0`).
 
 ## Naming Conventions
 - Name compiler-generated string-conversion temporaries `puma_tmp_str_<number>`, using deterministic numbering per independent emission scope and collision checks against user declarations/parameters. Align regression expectations with the established naming convention rather than changing the compiler naming scheme. Preserve user-written identifiers and avoid C++ reserved double-underscore names.

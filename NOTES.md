@@ -2,6 +2,14 @@ General notes
 
 Recent updates
 
+- Preserved explicit Puma `const` parameter modifiers in generated C++ declarations and definitions. Added exact paired-output coverage for `FunctionsAndProperties.puma`'s `Add` signature and retained the parser regression that rejects reassignment of a const parameter. The solution builds and all 538 tests pass.
+
+- Added a generated-code disclaimer to emitted `.cpp` and `.hpp` files. It names the Puma Programming Language compiler, credits Anthony Burchfield as compiler author, and warns that regeneration may overwrite manual changes. Include guards are unchanged. The solution builds and all 537 tests pass with no skips.
+
+- Reordered generated C++ header guards to `<FILENAME>_PUMA_<8 HEX>`. Added CLI coverage for digit-leading filenames, which use a `FILE_` prefix to keep the macro valid. The solution builds and all 537 tests pass.
+
+- Shortened generated C++ header guards to use the sanitized header base name and an eight-character hexadecimal hash suffix. Updated paired-output and CLI tests, including a filename with spaces. The solution builds and all 536 tests pass.
+
 - Completed task 6 of [paired C++ header and source generation](doc/CppHeaderGeneration.md): added a native regression that compiles the generated `Counter.cpp` and a separate consumer including only `Counter.hpp`, links their objects, and checks that `Next(41)` returns `42`. The solution builds and all 536 tests pass with no skips. All six checklist tasks are complete.
 
 - Completed task 5 of [paired C++ header and source generation](doc/CppHeaderGeneration.md): the original `Counter` fixture now checks both generated files. Added exact-output regressions for an initialize-only module with no `main` and for mixed Puma `.hpp` and explicit native `.h` imports. The solution builds and all 535 tests pass with no skips. Separate C++ consumer validation is pending.

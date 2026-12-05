@@ -148,7 +148,7 @@ namespace test
                 process.WaitForExit();
                 output.GetAwaiter().GetResult();
                 Assert.AreEqual(0, process.ExitCode, error.GetAwaiter().GetResult());
-                Assert.AreEqual(expected, Normalize(File.ReadAllText(Path.ChangeExtension(sourcePath, ".cpp"))));
+                Assert.AreEqual(GeneratedCppExpectations.Disclaimer + expected, Normalize(File.ReadAllText(Path.ChangeExtension(sourcePath, ".cpp"))));
                 if (!emitOnly)
                 {
                     using var executable = Process.Start(new ProcessStartInfo { FileName = executablePath, UseShellExecute = false });

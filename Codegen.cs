@@ -1046,9 +1046,16 @@ namespace Puma
             return ownerName == null ? $"{returnType} {name}({parameters})" : $"{returnType} {ownerName}::{name}({parameters})";
         }
 
-        private static string FormatParameter(Node.ParameterInfo parameter, string fallbackType)
+        private static string FormatParameter(Node.ParameterInfo parameter, string fallbackType) =>
+            FormatParameterDeclaration(parameter, MapType(parameter.Type) ?? fallbackType);
+
+        private static string FormatParameterDeclaration(Node.ParameterInfo parameter, string type)
         {
-            var type = MapType(parameter.Type) ?? fallbackType;
+            if (parameter.Modifiers.Contains("const"))
+            {
+                type = type.EndsWith('*') ? $"{type} const" : $"const {type}";
+            }
+
             if (string.IsNullOrWhiteSpace(parameter.Name))
             {
                 return type;

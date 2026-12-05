@@ -366,7 +366,7 @@ int main()
                 process.WaitForExit();
                 output.GetAwaiter().GetResult();
                 var standardError = error.GetAwaiter().GetResult();
-                Assert.AreEqual(expected, Normalize(File.ReadAllText(Path.ChangeExtension(sourcePath, ".cpp"))).Trim());
+                Assert.AreEqual(GeneratedCppExpectations.Disclaimer + expected, Normalize(File.ReadAllText(Path.ChangeExtension(sourcePath, ".cpp"))).Trim());
                 if (validRoot)
                 {
                     Assert.AreEqual(0, process.ExitCode, standardError);
@@ -432,7 +432,7 @@ int main()
                 process.WaitForExit();
                 output.GetAwaiter().GetResult();
                 var standardError = error.GetAwaiter().GetResult();
-                Assert.AreEqual(Normalize(expected).Trim(), Normalize(File.ReadAllText(Path.ChangeExtension(sourcePath, ".cpp"))).Trim());
+                Assert.AreEqual(GeneratedCppExpectations.Disclaimer + Normalize(expected).Trim(), Normalize(File.ReadAllText(Path.ChangeExtension(sourcePath, ".cpp"))).Trim());
                 Assert.AreEqual(0, process.ExitCode, standardError);
                 using var executable = Process.Start(new ProcessStartInfo
                 {
@@ -601,15 +601,17 @@ int main()
             StringAssert.Contains(standardError, "Expected an output file name after -o or --output.");
         }
 
-        [TestMethod]
-        public void Cli_EmitC_WritesGeneratedSourceAndHeaderWithoutInvokingClang()
+        [DataTestMethod]
+        [DataRow("sample program", "SAMPLE_PROGRAM")]
+        [DataRow("03-sample", "FILE_03_SAMPLE")]
+        public void Cli_EmitC_WritesGeneratedSourceAndHeaderWithoutInvokingClang(string fileName, string guardName)
         {
             var directory = Path.Combine(Path.GetTempPath(), $"PumaTests-{Guid.NewGuid():N}");
             Directory.CreateDirectory(directory);
 
             try
             {
-                var sourcePath = Path.Combine(directory, "sample program.puma");
+                var sourcePath = Path.Combine(directory, $"{fileName}.puma");
                 var objectPath = Path.Combine(directory, "output.obj");
                 File.WriteAllText(sourcePath, "start\n    value = 42\n");
                 var startInfo = CreatePumaProcess("-emit-c", sourcePath, "-c", "-o", objectPath);
@@ -620,10 +622,10 @@ int main()
                 process.WaitForExit();
 
                 Assert.AreEqual(0, process.ExitCode, error.GetAwaiter().GetResult());
-                const string expected = "#include \"sample program.hpp\"\n\n#include <cstdint>\n\n// start\nint main()\n{\n    auto value = (int64_t)42;\n    return 0;\n}";
-                Assert.AreEqual(expected, Normalize(File.ReadAllText(Path.ChangeExtension(sourcePath, ".cpp"))).TrimEnd());
+                var expected = $"#include \"{fileName}.hpp\"\n\n#include <cstdint>\n\n// start\nint main()\n{{\n    auto value = (int64_t)42;\n    return 0;\n}}";
+                Assert.AreEqual(GeneratedCppExpectations.Disclaimer + expected, Normalize(File.ReadAllText(Path.ChangeExtension(sourcePath, ".cpp"))).TrimEnd());
                 StringAssert.Matches(Normalize(File.ReadAllText(Path.ChangeExtension(sourcePath, ".hpp"))),
-                    new System.Text.RegularExpressions.Regex(@"\A#ifndef (PUMA_GENERATED_HPP_[0-9A-F]{64})\n#define \1\n\n#endif // \1\n\z"));
+                    new System.Text.RegularExpressions.Regex($@"\A{System.Text.RegularExpressions.Regex.Escape(GeneratedCppExpectations.Disclaimer)}#ifndef ({guardName}_PUMA_[0-9A-F]{{8}})\n#define \1\n\n#endif // \1\n\z"));
                 Assert.IsFalse(File.Exists(objectPath));
             }
             finally

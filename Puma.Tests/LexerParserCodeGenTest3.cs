@@ -485,13 +485,44 @@ int64_t Increment(int64_t value)
 @"#include <cstdint>
 
 // functions
-int64_t Echo(int64_t value)
+int64_t Echo(const int64_t value)
 {
     return value;
 }
 ";
 
             Assert.AreEqual(Normalize(expected).Trim(), Normalize(generated).Trim());
+        }
+
+        [TestMethod]
+        public void Functions_ConstParameter_PairedOutput_QualifiesOnlyConstParameter()
+        {
+            const string src = """
+                functions
+                    Add(baseValue int const, increment int) int
+                        return baseValue + increment
+                """;
+            const string expectedHeader = """
+                #ifndef GUARD
+                #define GUARD
+
+                #include <cstdint>
+
+                int64_t Add(const int64_t baseValue, int64_t increment);
+
+                #endif // GUARD
+                """;
+            const string expectedSource = """
+                #include "FunctionsAndProperties.hpp"
+
+                // functions
+                int64_t Add(const int64_t baseValue, int64_t increment)
+                {
+                    return baseValue + increment;
+                }
+                """;
+
+            AssertPairedOutput(src, "FunctionsAndProperties.hpp", expectedHeader, expectedSource);
         }
 
         [TestMethod]
@@ -1940,10 +1971,12 @@ struct Counter
             var symbols = sourcePath == null ? null : new PumaImportResolver().Resolve(ast, sourcePath);
             var generated = new Puma.Codegen().GenerateResult(ast, symbols, headerFileName);
             var header = Normalize(generated.HeaderCode);
-            var guard = System.Text.RegularExpressions.Regex.Match(header, @"\A#ifndef (PUMA_GENERATED_HPP_[0-9A-F]{64})\n");
+            var expectedName = Path.GetFileNameWithoutExtension(headerFileName).ToUpperInvariant();
+            var guard = System.Text.RegularExpressions.Regex.Match(header, $@"^#ifndef ({expectedName}_PUMA_[0-9A-F]{{8}})\n",
+                System.Text.RegularExpressions.RegexOptions.Multiline);
             Assert.IsTrue(guard.Success, header);
-            Assert.AreEqual(Normalize(expectedHeader).Replace("GUARD", guard.Groups[1].Value, StringComparison.Ordinal), header.TrimEnd());
-            Assert.AreEqual(Normalize(expectedSource), Normalize(generated.SourceCode).TrimEnd());
+            Assert.AreEqual(GeneratedCppExpectations.Disclaimer + Normalize(expectedHeader).Replace("GUARD", guard.Groups[1].Value, StringComparison.Ordinal), header.TrimEnd());
+            Assert.AreEqual(GeneratedCppExpectations.Disclaimer + Normalize(expectedSource), Normalize(generated.SourceCode).TrimEnd());
         }
 
         [TestMethod]
