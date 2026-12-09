@@ -53,36 +53,29 @@ namespace Puma
                 }
             }
 
-            public string Render(string? pumaPath, string generatedPath)
+            public string Render(string? pumaPath)
             {
                 if (pumaPath == null) return ToString();
 
                 var sourceFile = QuoteLinePath(pumaPath);
-                var generatedFile = QuoteLinePath(generatedPath);
                 using var reader = new StringReader(ToString());
                 var result = new StringBuilder();
-                var physicalLine = 1;
-                var mapped = false;
+                var wroteSourceFile = false;
                 while (reader.ReadLine() is { } line)
                 {
                     var marker = LineMarker.Match(line);
                     if (marker.Success)
                     {
                         result.Append($"#line {marker.Groups[2].Value}");
-                        if (!mapped) result.Append(' ').Append(sourceFile);
+                        if (!wroteSourceFile)
+                        {
+                            result.Append(' ').Append(sourceFile);
+                            wroteSourceFile = true;
+                        }
                         result.AppendLine();
                         line = marker.Groups[1].Value + line[marker.Length..];
-                        physicalLine++;
-                        mapped = true;
-                    }
-                    else if (mapped)
-                    {
-                        result.AppendLine($"#line {(physicalLine + 1).ToString(CultureInfo.InvariantCulture)} {generatedFile}");
-                        physicalLine++;
-                        mapped = false;
                     }
                     result.AppendLine(line);
-                    physicalLine++;
                 }
                 return result.ToString();
             }

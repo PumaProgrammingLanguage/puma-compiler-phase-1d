@@ -16,6 +16,5 @@ void Report(int64_t value = 7);
 int64_t RecordVisit(void);
 #line 24
 PumaType::String Label(int64_t value);
-#line 20 "C:/Users/dabur/source/repos/puma-compiler-phase-1d/ExampleCode/FunctionsAndProperties.hpp"
 
 #endif // FUNCTIONSANDPROPERTIES_PUMA_56C10E8D

@@ -625,7 +625,7 @@ int main()
                 var expected = $"#include \"{fileName}.hpp\"\n\n#include <cstdint>\n\n// start\nint main()\n{{\n    auto value = (int64_t)42;\n    return 0;\n}}";
                 var cpp = Normalize(File.ReadAllText(Path.ChangeExtension(sourcePath, ".cpp")));
                 Assert.AreEqual(GeneratedCppExpectations.Disclaimer + expected, GeneratedCppExpectations.WithoutLineDirectives(cpp).TrimEnd());
-                StringAssert.Contains(cpp, $"#line 2 \"{sourcePath.Replace('\\', '/')}\"\n    auto value = (int64_t)42;");
+                StringAssert.Contains(cpp, $"#line 1 \"{sourcePath.Replace('\\', '/')}\"\nint main()\n{{\n#line 2\n    auto value = (int64_t)42;");
                 StringAssert.Matches(Normalize(File.ReadAllText(Path.ChangeExtension(sourcePath, ".hpp"))),
                     new System.Text.RegularExpressions.Regex($@"\A{System.Text.RegularExpressions.Regex.Escape(GeneratedCppExpectations.Disclaimer)}#ifndef ({guardName}_PUMA_[0-9A-F]{{8}})\n#define \1\n\n#endif // \1\n\z"));
                 Assert.IsFalse(File.Exists(objectPath));
@@ -659,13 +659,16 @@ int main()
                 var stderr = error.GetAwaiter().GetResult().Replace('\\', '/');
                 StringAssert.Matches(stderr, new System.Text.RegularExpressions.Regex(
                     $@"{System.Text.RegularExpressions.Regex.Escape(reportedPath)}:{line}:\d+: error: [^\r\n]*{invalidName}"));
-                var generatedPath = Path.ChangeExtension(sourcePath, extension);
-                var generated = Normalize(File.ReadAllText(generatedPath));
-                var mappedRun = $"#line {firstLine} \"{reportedPath}\"\n{firstCpp}\n#line {line}\n{expectedCpp}\n";
-                StringAssert.Contains(generated, mappedRun);
-                var resetOffset = generated.IndexOf(mappedRun, StringComparison.Ordinal) + mappedRun.Length;
-                var nextPhysicalLine = generated[..resetOffset].Count(ch => ch == '\n') + 2;
-                StringAssert.StartsWith(generated[resetOffset..], $"#line {nextPhysicalLine} \"{generatedPath.Replace('\\', '/')}\"\n");
+                var generated = Normalize(File.ReadAllText(Path.ChangeExtension(sourcePath, extension)));
+                var sourceDirective = $"#line 2 \"{reportedPath}\"";
+                var secondDirective = $"#line {line}";
+                var firstDirective = extension == ".cpp" ? $"#line {firstLine}" : sourceDirective;
+                var expectedDirectives = extension == ".cpp"
+                    ? new[] { sourceDirective, firstDirective, secondDirective }
+                    : new[] { firstDirective, secondDirective };
+                var directives = generated.Split('\n').Where(text => text.StartsWith("#line ", StringComparison.Ordinal)).ToArray();
+                CollectionAssert.AreEqual(expectedDirectives, directives);
+                StringAssert.Contains(generated, $"{firstDirective}\n{firstCpp}\n{secondDirective}\n{expectedCpp}\n");
             }
             finally
             {

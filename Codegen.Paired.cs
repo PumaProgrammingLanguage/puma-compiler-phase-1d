@@ -118,9 +118,7 @@ namespace Puma
                 EmitMain(ast, source);
             }
 
-            var generatedDirectory = pumaSourcePath == null ? null : Path.GetDirectoryName(pumaSourcePath);
-            var headerPath = generatedDirectory == null ? headerFileName : Path.Combine(generatedDirectory, headerFileName);
-            return new CodeGenerationResult(source.Render(pumaSourcePath, Path.ChangeExtension(headerPath, ".cpp")), header.Render(pumaSourcePath, headerPath),
+            return new CodeGenerationResult(source.Render(pumaSourcePath), header.Render(pumaSourcePath),
                 GetRequiredRuntimeLibraries(headerIncludes.Concat(sourceIncludes)));
         }
 

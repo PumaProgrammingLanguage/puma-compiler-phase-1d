@@ -2,6 +2,8 @@ General notes
 
 Recent updates
 
+- Generated C++ now emits `#line` directives only for Puma source lines. Each generated file names the Puma file on its first directive and omits the filename thereafter, with no resets to `.cpp` or `.hpp` line numbers. After the first directive, unmapped C++ lines inherit the active Puma location. Clang diagnostics for mapped code still report the original Puma file and line. The solution builds and all 541 tests pass.
+
 - Shortened consecutive generated C++ `#line` directives by emitting the Puma filename only when entering a mapped run. Clang regressions verify that filename-free directives still report the original Puma path and line in both `.cpp` and `.hpp` files. The solution builds and all 541 tests pass.
 
 - Audited the generated C++ include-guard tests: the paired-output and CLI assertions already validate guard format and consistency without fixing the hash. Documented the same rule for future tests in the repository instructions.
