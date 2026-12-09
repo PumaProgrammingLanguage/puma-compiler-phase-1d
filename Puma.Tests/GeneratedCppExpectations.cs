@@ -7,7 +7,7 @@ namespace test
             + "// Manual changes may be overwritten when this file is regenerated.\n\n";
 
         internal static string WithoutLineDirectives(string cpp) =>
-            System.Text.RegularExpressions.Regex.Replace(cpp, "^#line [0-9]+ \"[^\\r\\n]+\"\\r?\\n", string.Empty,
+            System.Text.RegularExpressions.Regex.Replace(cpp, "^#line [0-9]+(?: \"[^\\r\\n]+\")?\\r?\\n", string.Empty,
                 System.Text.RegularExpressions.RegexOptions.Multiline);
     }
 }

@@ -637,10 +637,10 @@ int main()
         }
 
         [TestMethod]
-        [DataRow("functions\n    Check()\n        MissingFunction()\n", ".cpp", 3, "    MissingFunction();", "MissingFunction")]
-        [DataRow("functions\n    Check() UnknownType\n        return 0\n", ".hpp", 2, "UnknownType Check(void);", "UnknownType")]
-        public void Cli_ClangDiagnostics_ReportOriginalPumaLocation(string source, string extension, int line,
-            string expectedCpp, string invalidName)
+        [DataRow("functions\n    Check()\n        Check()\n        MissingFunction()\n", ".cpp", 3, "    Check();", 4, "    MissingFunction();", "MissingFunction")]
+        [DataRow("functions\n    Fine()\n\n    Check() UnknownType\n        return 0\n", ".hpp", 2, "void Fine(void);", 4, "UnknownType Check(void);", "UnknownType")]
+        public void Cli_ClangDiagnostics_ReportOriginalPumaLocation(string source, string extension, int firstLine,
+            string firstCpp, int line, string expectedCpp, string invalidName)
         {
             var directory = Directory.CreateTempSubdirectory("PumaTests-").FullName;
             try
@@ -659,8 +659,13 @@ int main()
                 var stderr = error.GetAwaiter().GetResult().Replace('\\', '/');
                 StringAssert.Matches(stderr, new System.Text.RegularExpressions.Regex(
                     $@"{System.Text.RegularExpressions.Regex.Escape(reportedPath)}:{line}:\d+: error: [^\r\n]*{invalidName}"));
-                var generated = Normalize(File.ReadAllText(Path.ChangeExtension(sourcePath, extension)));
-                StringAssert.Contains(generated, $"#line {line} \"{reportedPath}\"\n{expectedCpp}");
+                var generatedPath = Path.ChangeExtension(sourcePath, extension);
+                var generated = Normalize(File.ReadAllText(generatedPath));
+                var mappedRun = $"#line {firstLine} \"{reportedPath}\"\n{firstCpp}\n#line {line}\n{expectedCpp}\n";
+                StringAssert.Contains(generated, mappedRun);
+                var resetOffset = generated.IndexOf(mappedRun, StringComparison.Ordinal) + mappedRun.Length;
+                var nextPhysicalLine = generated[..resetOffset].Count(ch => ch == '\n') + 2;
+                StringAssert.StartsWith(generated[resetOffset..], $"#line {nextPhysicalLine} \"{generatedPath.Replace('\\', '/')}\"\n");
             }
             finally
             {

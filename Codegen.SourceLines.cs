@@ -68,7 +68,9 @@ namespace Puma
                     var marker = LineMarker.Match(line);
                     if (marker.Success)
                     {
-                        result.AppendLine($"#line {marker.Groups[2].Value} {sourceFile}");
+                        result.Append($"#line {marker.Groups[2].Value}");
+                        if (!mapped) result.Append(' ').Append(sourceFile);
+                        result.AppendLine();
                         line = marker.Groups[1].Value + line[marker.Length..];
                         physicalLine++;
                         mapped = true;

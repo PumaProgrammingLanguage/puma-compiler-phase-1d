@@ -7,10 +7,14 @@
 
 #include <cstdint>
 
+#line 2 "C:/Users/dabur/source/repos/puma-compiler-phase-1d/ExampleCode/Counter.puma"
 struct Counter
+#line 13 "C:/Users/dabur/source/repos/puma-compiler-phase-1d/ExampleCode/Counter.hpp"
 {
     // functions
+#line 5 "C:/Users/dabur/source/repos/puma-compiler-phase-1d/ExampleCode/Counter.puma"
     int64_t Next(int64_t number);
+#line 18 "C:/Users/dabur/source/repos/puma-compiler-phase-1d/ExampleCode/Counter.hpp"
 };
 
 #endif // COUNTER_PUMA_BFEADF5F

@@ -526,6 +526,98 @@ int64_t Echo(const int64_t value)
         }
 
         [TestMethod]
+        public void FunctionsAndProperties_ProvidedExample_EmitsExactPairedOutput()
+        {
+            const string src = """
+                properties
+                        visits = 0
+
+                start
+                        second = Add(Add(5, 3), 4)
+                        visit = RecordVisit()
+                        label = Label(second)
+                        WriteLn("nested call={second}, visits={visit}")
+                        WriteLn(label)
+                        Pause()
+
+                functions
+                        Add(baseValue int const, increment int) int
+                                return baseValue + increment
+
+                        Report(value int = 7)
+                                PumaConsole.WriteLn("default argument={value}")
+
+                        RecordVisit() int
+                                Report()
+                                visits += 1
+                                return visits
+
+                        Label(value int) str
+                                return "Value: {value}"
+                """;
+            const string expectedSource = """
+                #include "FunctionsAndProperties.hpp"
+
+                #include <string>
+                #include <PumaConsole/Console.hpp>
+
+                static int64_t visits = (int64_t)0;
+
+                // functions
+                int64_t Add(const int64_t baseValue, int64_t increment)
+                {
+                    return baseValue + increment;
+                }
+
+                void Report(int64_t value)
+                {
+                    PumaConsole::WriteLn((PumaType::String("default argument=", (size_t)(sizeof("default argument=") - 1)) + [](const auto& value) { const auto puma_tmp_str_0 = std::to_string(value); return PumaType::String(puma_tmp_str_0.c_str(), (size_t)puma_tmp_str_0.size()); }(value)));
+                }
+
+                int64_t RecordVisit(void)
+                {
+                    Report(7);
+                    visits += 1;
+                    return visits;
+                }
+
+                PumaType::String Label(int64_t value)
+                {
+                    return PumaType::String("Value: ", (size_t)(sizeof("Value: ") - 1)) + [](const auto& value) { const auto puma_tmp_str_0 = std::to_string(value); return PumaType::String(puma_tmp_str_0.c_str(), (size_t)puma_tmp_str_0.size()); }(value);
+                }
+
+                // start
+                int main()
+                {
+                    auto second = Add(Add(5, 3), 4);
+                    auto visit = RecordVisit();
+                    auto label = Label(second);
+                    PumaConsole::WriteLn((PumaType::String("nested call=", (size_t)(sizeof("nested call=") - 1)) + [](const auto& value) { if constexpr (requires { value.ToUTF8(); value.Size(); }) { return PumaType::String(value.ToUTF8(), (size_t)value.Size()); } else if constexpr (requires { value.GetCharSize(); }) { return PumaType::String(value); } else { const auto puma_tmp_str_0 = std::to_string(value); return PumaType::String(puma_tmp_str_0.data(), (size_t)puma_tmp_str_0.size()); } }(second) + PumaType::String(", visits=", (size_t)(sizeof(", visits=") - 1)) + [](const auto& value) { if constexpr (requires { value.ToUTF8(); value.Size(); }) { return PumaType::String(value.ToUTF8(), (size_t)value.Size()); } else if constexpr (requires { value.GetCharSize(); }) { return PumaType::String(value); } else { const auto puma_tmp_str_0 = std::to_string(value); return PumaType::String(puma_tmp_str_0.data(), (size_t)puma_tmp_str_0.size()); } }(visit)));
+                    PumaConsole::WriteLn(label);
+                    PumaConsole::Pause();
+
+                    return 0;
+                }
+                """;
+            const string expectedHeader = """
+                #ifndef GUARD
+                #define GUARD
+
+                #include <cstdint>
+                #include <PumaType/String.hpp>
+
+                int64_t Add(const int64_t baseValue, int64_t increment);
+                void Report(int64_t value = 7);
+                int64_t RecordVisit(void);
+                PumaType::String Label(int64_t value);
+
+                #endif // GUARD
+                """;
+
+            AssertPairedOutput(src, "FunctionsAndProperties.hpp", expectedHeader, expectedSource);
+        }
+
+        [TestMethod]
         public void Functions_ConstParameter_Mutation_ThrowsParserError()
         {
             const string src =

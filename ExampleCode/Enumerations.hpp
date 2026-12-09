@@ -8,18 +8,29 @@
 #include <cstdint>
 
 // enums
+#line 2 "C:/Users/dabur/source/repos/puma-compiler-phase-1d/ExampleCode/Enumerations.puma"
 enum Status
+#line 14 "C:/Users/dabur/source/repos/puma-compiler-phase-1d/ExampleCode/Enumerations.hpp"
 {
+#line 3 "C:/Users/dabur/source/repos/puma-compiler-phase-1d/ExampleCode/Enumerations.puma"
     Idle,
+#line 4
     Busy=5,
+#line 5
     Done,
+#line 22 "C:/Users/dabur/source/repos/puma-compiler-phase-1d/ExampleCode/Enumerations.hpp"
 };
 
 // enums
+#line 7 "C:/Users/dabur/source/repos/puma-compiler-phase-1d/ExampleCode/Enumerations.puma"
 enum Limits
+#line 28 "C:/Users/dabur/source/repos/puma-compiler-phase-1d/ExampleCode/Enumerations.hpp"
 {
+#line 8 "C:/Users/dabur/source/repos/puma-compiler-phase-1d/ExampleCode/Enumerations.puma"
     Minimum=(int16_t)1,
+#line 9
     Maximum=(Minimum + 9),
+#line 34 "C:/Users/dabur/source/repos/puma-compiler-phase-1d/ExampleCode/Enumerations.hpp"
 };
 
 #endif // ENUMERATIONS_PUMA_7239FF73

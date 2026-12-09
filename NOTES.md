@@ -2,6 +2,12 @@ General notes
 
 Recent updates
 
+- Shortened consecutive generated C++ `#line` directives by emitting the Puma filename only when entering a mapped run. Clang regressions verify that filename-free directives still report the original Puma path and line in both `.cpp` and `.hpp` files. The solution builds and all 541 tests pass.
+
+- Audited the generated C++ include-guard tests: the paired-output and CLI assertions already validate guard format and consistency without fixing the hash. Documented the same rule for future tests in the repository instructions.
+
+- Added a paired-output regression for the supplied `FunctionsAndProperties` example. It compares both generated files and accepts any eight-digit uppercase hexadecimal guard suffix, provided the guard uses the expected filename prefix and is consistent throughout the header. All 541 tests pass. No compiler code changed.
+
 - Recalculated the monthly [line counts](doc/LineCounts.md) with Documentation limited to `doc/`, root-level Markdown, `LICENSE`, and `index.html`. The December 2026 snapshot at `2c391ae` counts 42,951 documentation newline bytes, 21,205 code lines, and 65,616 total newline bytes. Uncommitted changes are excluded.
 
 - Kept generated `ExampleCode` executables and C++ outputs out of version control. The local build artifacts and the checked-in example sources remain in place.
