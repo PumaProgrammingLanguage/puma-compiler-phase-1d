@@ -1,2 +1,1 @@
-@echo off
-puma "%~dp0Enumerations.puma" -o "%~dp0Enumerations.exe"
+puma Enumerations.puma -o Enumerations.exe

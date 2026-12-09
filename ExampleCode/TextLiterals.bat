@@ -1,1 +1,1 @@
-puma "%~dp0TextLiterals.puma" -o "%~dp0TextLiterals.exe"
+puma TextLiterals.puma -o TextLiterals.exe

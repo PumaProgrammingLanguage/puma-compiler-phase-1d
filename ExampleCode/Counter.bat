@@ -1,1 +1,1 @@
-﻿puma Counter.puma -emit-c
+﻿puma Counter.puma -o Counter.o

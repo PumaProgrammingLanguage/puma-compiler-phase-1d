@@ -1,2 +1,1 @@
-@echo off
-puma "%~dp0NumericExpressions.puma" -o "%~dp0NumericExpressions.exe"
+puma NumericExpressions.puma -o NumericExpressions.exe

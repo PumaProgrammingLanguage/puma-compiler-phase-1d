@@ -8,7 +8,7 @@
 #include <cstdint>
 #include <PumaType/String.hpp>
 
-int64_t Add(int64_t baseValue, int64_t increment);
+int64_t Add(const int64_t baseValue, int64_t increment);
 void Report(int64_t value = 7);
 int64_t RecordVisit(void);
 PumaType::String Label(int64_t value);
