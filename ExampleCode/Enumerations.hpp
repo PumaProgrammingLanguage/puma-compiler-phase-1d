@@ -8,7 +8,7 @@
 #include <cstdint>
 
 // enums
-#line 2 "C:/Users/dabur/source/repos/puma-compiler-phase-1d/ExampleCode/Enumerations.puma"
+#line 2 "Enumerations.puma"
 enum Status
 {
 #line 3

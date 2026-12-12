@@ -1,5 +1,4 @@
-type
-	Counter is value
+module Counter
 
 functions
 	Next(number int) int

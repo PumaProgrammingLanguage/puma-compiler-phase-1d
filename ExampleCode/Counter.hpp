@@ -2,17 +2,15 @@
 // Compiler author: Anthony Burchfield.
 // Manual changes may be overwritten when this file is regenerated.
 
-#ifndef COUNTER_PUMA_BFEADF5F
-#define COUNTER_PUMA_BFEADF5F
+#ifndef COUNTER_PUMA_35219219
+#define COUNTER_PUMA_35219219
 
 #include <cstdint>
 
-#line 2 "C:/Users/dabur/source/repos/puma-compiler-phase-1d/ExampleCode/Counter.puma"
-struct Counter
+namespace Counter
 {
-    // functions
-#line 5
+#line 4 "Counter.puma"
     int64_t Next(int64_t number);
-};
+}
 
-#endif // COUNTER_PUMA_BFEADF5F
+#endif // COUNTER_PUMA_35219219

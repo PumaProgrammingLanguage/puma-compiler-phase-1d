@@ -8,7 +8,7 @@
 #include <cstdint>
 #include <PumaType/String.hpp>
 
-#line 13 "C:/Users/dabur/source/repos/puma-compiler-phase-1d/ExampleCode/FunctionsAndProperties.puma"
+#line 13 "FunctionsAndProperties.puma"
 int64_t Add(const int64_t baseValue, int64_t increment);
 #line 16
 void Report(int64_t value = 7);

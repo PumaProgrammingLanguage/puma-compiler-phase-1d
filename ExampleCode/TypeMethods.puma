@@ -1,6 +1,9 @@
 use
 	Counter.puma
 
+type
+	Counter is counter
+
 start
 	counter = Counter()
 	result = counter.Next(7)
