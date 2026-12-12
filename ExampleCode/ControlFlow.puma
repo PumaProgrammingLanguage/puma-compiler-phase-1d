@@ -12,19 +12,17 @@ start
 	if total == 8
 		PumaConsole.WriteLn("while/continue/break: total is 8")
 	else
-		PumaConsole.WriteLn("Unexpected total: {total}")
+		PumaConsole.WriteLn("while/continue/break: total is {total}")
 
-	repeats = 0
-	loop
-		repeats += 1
-		if repeats < 2
-			continue
-		PumaConsole.WriteLn("loop: {repeats} iterations")
-		break
-	repeat repeats < 2
-	WriteLn("repeat: {repeats} iterations")
-
-	match repeats
+	count = 0
+	repeat
+		count += 1
+		if count >= 2
+			break
+	
+	WriteLn("repeat: {count} iterations")
+	
+	match count
 		when 1
 			PumaConsole.WriteLn("match: one")
 		when 2

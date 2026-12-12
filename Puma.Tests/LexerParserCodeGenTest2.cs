@@ -625,7 +625,7 @@ int main()
                 var expected = $"#include \"{fileName}.hpp\"\n\n#include <cstdint>\n\n// start\nint main()\n{{\n    auto value = (int64_t)42;\n    return 0;\n}}";
                 var cpp = Normalize(File.ReadAllText(Path.ChangeExtension(sourcePath, ".cpp")));
                 Assert.AreEqual(GeneratedCppExpectations.Disclaimer + expected, GeneratedCppExpectations.WithoutLineDirectives(cpp).TrimEnd());
-                StringAssert.Contains(cpp, $"#line 1 \"{sourcePath.Replace('\\', '/')}\"\nint main()\n{{\n#line 2\n    auto value = (int64_t)42;");
+                StringAssert.Contains(cpp, $"#line 1 \"{fileName}.puma\"\nint main()\n{{\n#line 2\n    auto value = (int64_t)42;");
                 StringAssert.Matches(Normalize(File.ReadAllText(Path.ChangeExtension(sourcePath, ".hpp"))),
                     new System.Text.RegularExpressions.Regex($@"\A{System.Text.RegularExpressions.Regex.Escape(GeneratedCppExpectations.Disclaimer)}#ifndef ({guardName}_PUMA_[0-9A-F]{{8}})\n#define \1\n\n#endif // \1\n\z"));
                 Assert.IsFalse(File.Exists(objectPath));
@@ -646,7 +646,7 @@ int main()
             try
             {
                 var sourcePath = Path.Combine(directory, "diagnostic sample.puma");
-                var reportedPath = sourcePath.Replace('\\', '/');
+                var reportedFileName = Path.GetFileName(sourcePath);
                 File.WriteAllText(sourcePath, source);
                 var startInfo = CreatePumaProcess(sourcePath, "-c", "-o", Path.Combine(directory, "output.obj"));
                 ConfigureX64LibraryPath(startInfo);
@@ -658,9 +658,9 @@ int main()
                 Assert.AreNotEqual(0, process.ExitCode);
                 var stderr = error.GetAwaiter().GetResult().Replace('\\', '/');
                 StringAssert.Matches(stderr, new System.Text.RegularExpressions.Regex(
-                    $@"{System.Text.RegularExpressions.Regex.Escape(reportedPath)}:{line}:\d+: error: [^\r\n]*{invalidName}"));
+                    $@"{System.Text.RegularExpressions.Regex.Escape(reportedFileName)}:{line}:\d+: error: [^\r\n]*{invalidName}"));
                 var generated = Normalize(File.ReadAllText(Path.ChangeExtension(sourcePath, extension)));
-                var sourceDirective = $"#line 2 \"{reportedPath}\"";
+                var sourceDirective = $"#line 2 \"{Path.GetFileName(sourcePath)}\"";
                 var secondDirective = $"#line {line}";
                 var firstDirective = extension == ".cpp" ? $"#line {firstLine}" : sourceDirective;
                 var expectedDirectives = extension == ".cpp"

@@ -57,7 +57,7 @@ namespace Puma
             {
                 if (pumaPath == null) return ToString();
 
-                var sourceFile = QuoteLinePath(pumaPath);
+                var sourceFile = QuoteLinePath(Path.GetFileName(pumaPath));
                 using var reader = new StringReader(ToString());
                 var result = new StringBuilder();
                 var wroteSourceFile = false;
