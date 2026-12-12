@@ -2,15 +2,17 @@
 // Compiler author: Anthony Burchfield.
 // Manual changes may be overwritten when this file is regenerated.
 
-#ifndef COUNTER_PUMA_35219219
-#define COUNTER_PUMA_35219219
+#ifndef COUNTER_PUMA_0715C180
+#define COUNTER_PUMA_0715C180
 
 #include <cstdint>
 
 namespace Counter
 {
-#line 4 "Counter.puma"
-    int64_t Next(int64_t number);
+#line 7 "Counter.puma"
+    int64_t SetCount(int64_t value);
+#line 11
+    int64_t Next(void);
 }
 
-#endif // COUNTER_PUMA_35219219
+#endif // COUNTER_PUMA_0715C180

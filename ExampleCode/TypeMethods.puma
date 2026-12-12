@@ -1,11 +1,11 @@
 use
-	Counter.puma
+	Counter2.puma
 
 type
-	Counter is counter
+	TypeMethods is Counter2
 
 start
-	counter = Counter()
-	result = counter.Next(7)
+	counter = Counter2()
+	result = counter.Next()
 	WriteLn("Counter method result={result}")
 	Pause()

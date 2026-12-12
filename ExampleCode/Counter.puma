@@ -1,5 +1,13 @@
 module Counter
 
+properties
+	count = 0 int
+
 functions
-	Next(number int) int
-		return number + 1
+	SetCount(value int) int
+		count = value
+		return count
+
+	Next() int
+		count = count + 1
+		return count
