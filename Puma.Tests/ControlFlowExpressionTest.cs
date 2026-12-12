@@ -91,6 +91,18 @@ namespace test
         }
 
         [TestMethod]
+        public void FormerLoopKeyword_IsAnIdentifier()
+        {
+            const string source = "start\n    loop = 1\n";
+            var tokens = new Lexer().Tokenize(source);
+            var loopToken = tokens.Single(token => token.TokenText == "loop");
+
+            Assert.AreEqual(Lexer.TokenCategory.Identifier, loopToken.Category);
+            var ast = new Parser().Parse(tokens);
+            Assert.AreEqual(1, ast.OfType<AssignmentStatementAstNode>().Count());
+        }
+
+        [TestMethod]
         public void MatchWhen_PreservesNestedExpressionTrees()
         {
             const string source = "start\n    match Pick(1, 2)\n        when 2 int16\n";
