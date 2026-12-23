@@ -364,3 +364,5 @@ ExampleCode/*.o
 ExampleCode/*.exe
 ExampleCode/*.cpp
 ExampleCode/*.hpp
+!ExampleCode/StringIteration.cpp
+!ExampleCode/StringIteration.hpp

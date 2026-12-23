@@ -14,6 +14,7 @@ ControlFlow.exe
 | `HelloWorld`, `HelloWorld02` | Implicit and explicit `start`, console calls, `use` | Greeting and interactive pause |
 | `Assignments03`–`Assignments05` | Assignment, cast to `flt`, default and formatted interpolation | Prints computed values, then pauses |
 | `String`, `StringFormatting` | String variables and all 14 supported numeric format codes, width, zero padding, precision | Prints strings and labeled numeric output |
+| `StringIteration` | `for`/`in` over 1-, 2-, 3-, and 4-byte UTF-8 code points | Prints `A`, `¢`, `€`, and `😀`; code-point count `4` |
 | `NumericExpressions` | Binary and hexadecimal literals, sized numeric types, explicit cast, compound assignment, arithmetic, bitwise and logical operators, conditional expression | Total `50`; ratio before increment `11.25` |
 | `ControlFlow` | `if`/`else`, `while`, `continue`, `break`, `repeat`, `match`/`when` | Total `8`, two repeats, `match: two` |
 | `FunctionsAndProperties` | Module property, constant parameter, default argument in a function body, nested calls, numeric and string returns | Default `7`, nested result `12`, one visit |
