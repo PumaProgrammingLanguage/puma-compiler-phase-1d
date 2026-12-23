@@ -618,6 +618,45 @@ int64_t Echo(const int64_t value)
         }
 
         [TestMethod]
+        public void StringIteration_ProvidedExample_MatchesGeneratedPairedFiles()
+        {
+            var repositoryRoot = FindRepositoryRoot();
+            var exampleDirectory = Path.Combine(repositoryRoot, "ExampleCode");
+            var source = File.ReadAllText(Path.Combine(exampleDirectory, "StringIteration.puma"));
+            var expectedSource = Normalize(GeneratedCppExpectations.WithoutLineDirectives(
+                File.ReadAllText(Path.Combine(exampleDirectory, "StringIteration.cpp"))));
+            Assert.IsTrue(expectedSource.StartsWith(GeneratedCppExpectations.Disclaimer, StringComparison.Ordinal));
+            expectedSource = expectedSource[GeneratedCppExpectations.Disclaimer.Length..].TrimEnd();
+
+            var expectedHeader = Normalize(File.ReadAllText(Path.Combine(exampleDirectory, "StringIteration.hpp")));
+            Assert.IsTrue(expectedHeader.StartsWith(GeneratedCppExpectations.Disclaimer, StringComparison.Ordinal));
+            expectedHeader = expectedHeader[GeneratedCppExpectations.Disclaimer.Length..].TrimEnd();
+            var guard = System.Text.RegularExpressions.Regex.Match(expectedHeader,
+                @"\A#ifndef (STRINGITERATION_PUMA_[0-9A-F]{8})\n#define \1\n\n#endif // \1\n?\z");
+            Assert.IsTrue(guard.Success, expectedHeader);
+            expectedHeader = expectedHeader.Replace(guard.Groups[1].Value, "GUARD", StringComparison.Ordinal);
+
+            AssertPairedOutput(source, "StringIteration.hpp", expectedHeader, expectedSource);
+        }
+
+        private static string FindRepositoryRoot()
+        {
+            DirectoryInfo? directory = new(AppContext.BaseDirectory);
+            while (directory != null)
+            {
+                if (Directory.Exists(Path.Combine(directory.FullName, "ExampleCode"))
+                    && File.Exists(Path.Combine(directory.FullName, "Puma.Tests", "Puma.Tests.csproj")))
+                {
+                    return directory.FullName;
+                }
+
+                directory = directory.Parent;
+            }
+
+            throw new DirectoryNotFoundException("Could not locate the repository root for ExampleCode test fixtures.");
+        }
+
+        [TestMethod]
         public void Functions_ConstParameter_Mutation_ThrowsParserError()
         {
             const string src =
