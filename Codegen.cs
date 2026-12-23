@@ -1172,15 +1172,17 @@ namespace Puma
             {
                 TrackOwnershipTransfer(statement, heapAllocatedGlobalProperties, globalNames, propertiesAssignedToNone, transferredOwnershipLocals, functionsReturningConstructedObject, ownedLocalsToDelete, ast);
 
-                if (TryEmitMainLocalDeclaration(statement, globalNames, localNames, temporaryNames, sb, "    ", out var usedExpressionFallback, out var usedPropertyTypedAssignment))
+                var declaration = sb.CreateBuffer();
+                if (TryEmitMainLocalDeclaration(statement, globalNames, localNames, temporaryNames, declaration, "    ", out var usedExpressionFallback, out var usedPropertyTypedAssignment))
                 {
                     emittedExpressionBasedLocalDeclaration |= usedExpressionFallback;
                     emittedPropertyTypedAssignment |= usedPropertyTypedAssignment;
                     if (bufferedStatements.Count > 0)
                     {
-                        EmitStatements(bufferedStatements, sb, "    ");
+                        EmitStatements(bufferedStatements, sb, "    ", ast, () => emittedPropertyTypedAssignment = true);
                         bufferedStatements.Clear();
                     }
+                    sb.Append(declaration);
                     continue;
                 }
 

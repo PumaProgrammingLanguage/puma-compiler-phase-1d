@@ -639,6 +639,55 @@ int64_t Echo(const int64_t value)
             AssertPairedOutput(source, "StringIteration.hpp", expectedHeader, expectedSource);
         }
 
+        [TestMethod]
+        public void NumericExpressions_ProvidedExample_MatchesGeneratedPairedFiles()
+        {
+            var repositoryRoot = FindRepositoryRoot();
+            var sourcePath = Path.Combine(repositoryRoot, "ExampleCode", "NumericExpressions.puma");
+            var fixtures = Path.Combine(repositoryRoot, "Puma.Tests", "Fixtures");
+            var source = File.ReadAllText(sourcePath);
+            var expectedSource = File.ReadAllText(Path.Combine(fixtures, "NumericExpressions.cpp.txt")).TrimEnd();
+            expectedSource = System.Text.RegularExpressions.Regex.Replace(expectedSource, @"^\t", "    ",
+                System.Text.RegularExpressions.RegexOptions.Multiline);
+            var expectedHeader = File.ReadAllText(Path.Combine(fixtures, "NumericExpressions.hpp.txt")).TrimEnd();
+
+            AssertPairedOutput(source, "NumericExpressions.hpp", expectedHeader, expectedSource, sourcePath, mapSourceLines: true);
+        }
+
+        [TestMethod]
+        [DataRow("2A hex", "(int64_t)0x2A")]
+        [DataRow("0FF hex", "(int64_t)0x0FF")]
+        [DataRow("2A hex uint8", "(uint8_t)0x2A")]
+        [DataRow("1010 bin uint8", "(uint8_t)0b1010")]
+        [DataRow("77 oct uint16", "(uint16_t)077")]
+        public void RadixLiteral_EmitsEquivalentCpp(string literal, string expected)
+        {
+            var ast = new Puma.Parser().Parse(new Puma.Lexer().Tokenize($"start\n    value = {literal}\n"));
+            StringAssert.Contains(new Puma.Codegen().Generate(ast), $"auto value = {expected};");
+        }
+
+        [TestMethod]
+        [DataRow("102 bin")]
+        [DataRow("89 oct")]
+        [DataRow("2G hex")]
+        public void RadixLiteral_InvalidDigits_Throws(string literal)
+        {
+            var tokens = new Puma.Lexer().Tokenize($"start\n    value = {literal}\n");
+            var error = Assert.ThrowsException<InvalidOperationException>(() => new Puma.Parser().Parse(tokens));
+            StringAssert.Contains(error.Message, "Invalid");
+        }
+
+        [TestMethod]
+        public void Main_StatementBeforeDeclaration_PreservesSourceOrder()
+        {
+            const string source = "start\n    value = 2\n    value += 3\n    result = value\n";
+            var ast = new Puma.Parser().Parse(new Puma.Lexer().Tokenize(source));
+            var generated = new Puma.Codegen().Generate(ast);
+            var assignment = generated.IndexOf("value += 3;", StringComparison.Ordinal);
+            var declaration = generated.IndexOf("auto result = value;", StringComparison.Ordinal);
+            Assert.IsTrue(assignment >= 0 && declaration > assignment, generated);
+        }
+
         private static string FindRepositoryRoot()
         {
             DirectoryInfo? directory = new(AppContext.BaseDirectory);
@@ -2096,11 +2145,11 @@ struct Counter
             }
         }
 
-        private static void AssertPairedOutput(string src, string headerFileName, string expectedHeader, string expectedSource, string? sourcePath = null)
+        private static void AssertPairedOutput(string src, string headerFileName, string expectedHeader, string expectedSource, string? sourcePath = null, bool mapSourceLines = false)
         {
             var ast = new Puma.Parser().Parse(new Puma.Lexer().Tokenize(src));
             var symbols = sourcePath == null ? null : new PumaImportResolver().Resolve(ast, sourcePath);
-            var generated = new Puma.Codegen().GenerateResult(ast, symbols, headerFileName);
+            var generated = new Puma.Codegen().GenerateResult(ast, symbols, headerFileName, mapSourceLines ? sourcePath : null);
             var header = Normalize(generated.HeaderCode);
             var expectedName = Path.GetFileNameWithoutExtension(headerFileName).ToUpperInvariant();
             var guard = System.Text.RegularExpressions.Regex.Match(header, $@"^#ifndef ({expectedName}_PUMA_[0-9A-F]{{8}})\n",

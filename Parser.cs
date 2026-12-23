@@ -2070,25 +2070,54 @@ namespace Puma
                 if (token.Category is TokenCategory.StringLiteral or TokenCategory.NumericLiteral or TokenCategory.CharLiteral)
                 {
                     string? declaredType = null;
-                    if (token.Category == TokenCategory.NumericLiteral
-                        && _index < _tokens.Count
-                        && (_tokens[_index].Category is TokenCategory.Identifier or TokenCategory.Keyword)
-                        && IsNumericTypeSuffix(_tokens[_index].TokenText))
+                    var value = token.TokenText;
+                    if (token.Category == TokenCategory.NumericLiteral)
                     {
-                        declaredType = _tokens[_index].TokenText;
-                        var suffix = _tokens[_index];
-                        sourceSpan = new SourceSpan(
-                            token.StartLine,
-                            token.StartColumn,
-                            suffix.StartLine,
-                            suffix.StartColumn + suffix.TokenText.Length);
-                        _index++;
+                        var radixIndex = _index;
+                        if (radixIndex + 1 < _tokens.Count
+                            && _tokens[radixIndex].Category == TokenCategory.Identifier
+                            && _tokens[radixIndex].StartLine == token.StartLine
+                            && _tokens[radixIndex].StartColumn == token.StartColumn + token.TokenText.Length)
+                        {
+                            radixIndex++;
+                        }
+
+                        if (radixIndex < _tokens.Count && _tokens[radixIndex].TokenText is "hex" or "oct" or "bin")
+                        {
+                            if (radixIndex != _index) value += _tokens[_index].TokenText;
+                            var radix = _tokens[radixIndex];
+                            var valid = radix.TokenText switch
+                            {
+                                "hex" => value.All(char.IsAsciiHexDigit),
+                                "oct" => value.All(c => c is >= '0' and <= '7'),
+                                _ => value.All(c => c is '0' or '1')
+                            };
+                            if (!valid) throw CreateParserException($"Invalid {radix.TokenText} literal '{value}'.", token);
+                            value = radix.TokenText switch
+                            {
+                                "hex" => "0x" + value,
+                                "oct" => "0" + value,
+                                _ => "0b" + value
+                            };
+                            _index = radixIndex + 1;
+                            sourceSpan = new SourceSpan(token.StartLine, token.StartColumn, radix.StartLine, radix.StartColumn + radix.TokenText.Length);
+                        }
+
+                        if (_index < _tokens.Count
+                            && (_tokens[_index].Category is TokenCategory.Identifier or TokenCategory.Keyword)
+                            && IsNumericTypeSuffix(_tokens[_index].TokenText))
+                        {
+                            declaredType = _tokens[_index].TokenText;
+                            var suffix = _tokens[_index];
+                            sourceSpan = new SourceSpan(token.StartLine, token.StartColumn, suffix.StartLine, suffix.StartColumn + suffix.TokenText.Length);
+                            _index++;
+                        }
                     }
 
                     return new ExpressionNode
                     {
                         Kind = ExpressionKind.Literal,
-                        Value = token.TokenText,
+                        Value = value,
                         DeclaredType = declaredType,
                         SourceSpan = sourceSpan
                     };
