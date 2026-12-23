@@ -53,7 +53,7 @@ namespace test
             Assert.AreEqual(expected, generated.SourceCode.Replace("\r\n", "\n").Trim());
             CollectionAssert.AreEqual(new[] { "PumaType" }, generated.RequiredRuntimeLibraries.ToArray());
 
-            var nativeAssertions = $"\n#include <cstring>\nint main()\n{{\n    const char expected[] = \"{bytes}\";\n    if (value.GetCharSize() != sizeof(expected) - 1 || std::memcmp(value.ToUTF8(), expected, sizeof(expected) - 1) != 0) return 1;\n    Apply();\n    if (std::memcmp(value.ToUTF8(), expected, sizeof(expected) - 1) != 0) return 2;\n    Default();\n    if (std::memcmp(value.ToUTF8(), expected, sizeof(expected) - 1) != 0) return 3;\n    return 0;\n}}\n";
+            var nativeAssertions = $"\n#include <cstring>\nint main()\n{{\n    const char expected[] = \"{bytes}\";\n    if (value.Size() != sizeof(expected) - 1 || std::memcmp(value.ToUTF8(), expected, sizeof(expected) - 1) != 0) return 1;\n    Apply();\n    if (std::memcmp(value.ToUTF8(), expected, sizeof(expected) - 1) != 0) return 2;\n    Default();\n    if (std::memcmp(value.ToUTF8(), expected, sizeof(expected) - 1) != 0) return 3;\n    return 0;\n}}\n";
             CompileAndRun(generated.SourceCode + nativeAssertions);
         }
 
