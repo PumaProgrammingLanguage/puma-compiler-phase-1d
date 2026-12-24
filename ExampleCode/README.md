@@ -21,8 +21,8 @@ ControlFlow.exe
 | `Enumerations` | Implicit, explicit, and computed enum values; cast and matching | Numeric values `6` and `10`; status `done` |
 | `TextLiterals` | Character and Unicode escapes, UTF-8 byte count, verbatim strings, explicit `str`, escaped braces | Prints `A` and `€` (three UTF-8 bytes), plus a literal path and braces |
 | `NativeRange` | Importing a bundled C++ header, calling a native function, `for`/`in`, indexing | Second element `5`; sum `16` |
-| `TypeMethods` | Importing a Puma source type, constructing a value type, calling its method | Counter result `8` |
+| `TypeMethods` | Importing Puma value and object types, constructing each, calling `SetCount` and `Next` | `ValueCounter result=8` and `ObjectCounter result=8` |
 
-`NativeRange` uses the bundled `NativeRangeData.h`. `TypeMethods.bat` generates `AlphaCounter.cpp` and copies it to `AlphaCounter.h` for the importer. It uses the bundled `AlphaCounterBase.h` because the compiler currently emits `value` as a C++ base class. Both examples use the normal Puma build toolchain and require no additional packages.
+`NativeRange` uses the bundled `NativeRangeData.h`. `TypeMethods.bat` emits `ValueCounter.hpp`/`ValueCounter.cpp` and `ObjectCounter.hpp`/`ObjectCounter.cpp`, then builds and links `TypeMethods.exe` against both. Both examples use the normal Puma build toolchain and require no additional packages.
 
 This is a native alpha smoke-test collection, not a complete language conformance suite. Records, traits and object ownership, optional values, and the PumaFile API are not demonstrated here. Parser acceptance or generated C++ alone does not count as native coverage.

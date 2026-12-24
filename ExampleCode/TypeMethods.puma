@@ -1,11 +1,17 @@
 use
-	Counter2.puma
-
-type
-	TypeMethods is Counter2
+	PumaConsole
+	ValueCounter.puma
+	ObjectCounter.puma
 
 start
-	counter = Counter2()
-	result = counter.Next()
-	WriteLn("Counter method result={result}")
+	valueCounter = ValueCounter()
+	valueCounter.SetCount(7)
+	valueResult = valueCounter.Next()
+
+	objectCounter = ObjectCounter()
+	objectCounter.SetCount(7)
+	objectResult = objectCounter.Next()
+
+	WriteLn("ValueCounter result={valueResult}")
+	WriteLn("ObjectCounter result={objectResult}")
 	Pause()

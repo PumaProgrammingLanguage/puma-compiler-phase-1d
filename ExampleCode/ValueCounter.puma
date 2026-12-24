@@ -1,0 +1,15 @@
+type
+	ValueCounter is value
+
+properties
+	count = 0 int
+
+functions
+	SetCount(value int) int
+		count = value
+		return count
+
+	Next() int
+		count = count + 1
+		return count
+

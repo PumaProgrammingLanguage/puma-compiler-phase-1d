@@ -60,6 +60,8 @@ namespace Puma
                 .Concat(topLevelNodes.OfType<FunctionDeclarationAstNode>().Select(function => function.FunctionDeclarationName))
                 .Where(name => !string.IsNullOrWhiteSpace(name)).Select(name => name!).ToHashSet(StringComparer.Ordinal);
             BindScopedExternalSymbols(topLevelNodes, externalSymbolTable, globalShadows);
+            var ownedObjectFunctions = GetFunctionsReturningConstructedObject(ast);
+            BindPointerReceivers(topLevelNodes, ast, externalSymbolTable, ownedObjectFunctions, new HashSet<string>(StringComparer.Ordinal));
             if (allNodes.SelectMany(GetExpressionRoots).Any(expression => ContainsExpression(expression, node => node.Kind == ExpressionKind.InterpolatedString)))
             {
                 includes.Add("<string>");
@@ -1795,7 +1797,7 @@ namespace Puma
                 ExpressionKind.Conditional => $"({GenerateExpression(node.Left)} ? {GenerateExpression(node.Right)} : {GenerateExpression(node.Arguments.FirstOrDefault())})",
                 ExpressionKind.Binary => $"({GenerateExpression(node.Left)} {MapBinaryOperator(node.Value)} {GenerateExpression(node.Right)})",
                 ExpressionKind.MemberAccess => node.ResolvedExternalSymbol?.CppName
-                    ?? $"{GenerateExpression(node.Left)}{(node.Left?.ResolvedExternalSymbol?.Kind == ExternalSymbolKind.Module ? "::" : ".")}{node.Value}",
+                    ?? $"{GenerateExpression(node.Left)}{(node.Left?.ResolvedExternalSymbol?.Kind == ExternalSymbolKind.Module ? "::" : node.IsPointerReceiver ? "->" : ".")}{node.Value}",
                 ExpressionKind.Index => $"{GenerateExpression(node.Left)}[{GenerateExpression(node.Right)}]",
                 ExpressionKind.Call => $"{GenerateExpression(node.Left)}({string.Join(", ", node.Arguments.Select(GenerateExpression))})",
                 _ => throw new InvalidOperationException($"Unsupported expression kind '{node.Kind}'.")
@@ -2694,6 +2696,121 @@ namespace Puma
             {
                 BindExternalSymbols(argument, symbols, shadows);
             }
+        }
+
+        private static void BindPointerReceivers(IEnumerable<Node> nodes, List<Node> ast,
+            IReadOnlyDictionary<string, ExternalSymbol> symbols, HashSet<string> ownedObjectFunctions,
+            HashSet<string> inheritedPointers)
+        {
+            var pointers = new HashSet<string>(inheritedPointers, StringComparer.Ordinal);
+            foreach (var property in nodes.OfType<PropertyDeclarationAstNode>())
+            {
+                if (property.PropertyName is not { } name) continue;
+                if (IsObjectPointerTypeName(GetPropertyType(property), ast, symbols)
+                    || IsPointerExpression(property.PropertyValueExpression, ast, symbols, ownedObjectFunctions, pointers))
+                {
+                    pointers.Add(name);
+                }
+                else
+                {
+                    pointers.Remove(name);
+                }
+            }
+            foreach (var node in nodes)
+            {
+                if (node is TypeDeclarationAstNode type)
+                {
+                    BindPointerReceivers(type.TypeProperties.Concat(type.TypeFunctions), ast, symbols, ownedObjectFunctions, pointers);
+                    continue;
+                }
+                if (node is FunctionDeclarationAstNode function)
+                {
+                    var functionPointers = new HashSet<string>(pointers, StringComparer.Ordinal);
+                    foreach (var parameter in function.FunctionParameterList)
+                    {
+                        if (IsObjectPointerTypeName(parameter.Type, ast, symbols)) functionPointers.Add(parameter.Name);
+                        else functionPointers.Remove(parameter.Name);
+                    }
+                    foreach (var expression in GetExpressionRoots(function)) BindPointerReceiverExpression(expression, ast, symbols, ownedObjectFunctions, functionPointers);
+                    BindPointerReceivers(function.FunctionBody, ast, symbols, ownedObjectFunctions, functionPointers);
+                    continue;
+                }
+                if (node is SectionAstNode section)
+                {
+                    pointers = new HashSet<string>(inheritedPointers, StringComparer.Ordinal);
+                    foreach (var parameter in section.SectionParameterList)
+                    {
+                        if (IsObjectPointerTypeName(parameter.Type, ast, symbols)) pointers.Add(parameter.Name);
+                        else pointers.Remove(parameter.Name);
+                    }
+                }
+                foreach (var expression in GetExpressionRoots(node)) BindPointerReceiverExpression(expression, ast, symbols, ownedObjectFunctions, pointers);
+                if (node is AssignmentStatementAstNode assignment && GetSimpleIdentifier(assignment.AssignmentLeftExpression) is { } local)
+                {
+                    if (IsPointerExpression(assignment.AssignmentRightExpression, ast, symbols, ownedObjectFunctions, pointers))
+                        pointers.Add(local);
+                    else
+                        pointers.Remove(local);
+                }
+                var bodyPointers = new HashSet<string>(pointers, StringComparer.Ordinal);
+                if (GetForVariable(node) is { } loopVariable) bodyPointers.Remove(loopVariable);
+                BindPointerReceivers(GetStatementBody(node), ast, symbols, ownedObjectFunctions, bodyPointers);
+                if (node is IfStatementAstNode) BindPointerReceivers(GetIfElseBody(node), ast, symbols, ownedObjectFunctions, pointers);
+            }
+        }
+
+        private static void BindPointerReceiverExpression(ExpressionNode? expression, List<Node> ast,
+            IReadOnlyDictionary<string, ExternalSymbol> symbols, HashSet<string> ownedObjectFunctions,
+            HashSet<string> pointers)
+        {
+            if (expression == null) return;
+            expression.IsPointerReceiver = expression.Kind == ExpressionKind.MemberAccess
+                && expression.Left?.ResolvedExternalSymbol?.Kind != ExternalSymbolKind.Module
+                && IsPointerExpression(expression.Left, ast, symbols, ownedObjectFunctions, pointers);
+            BindPointerReceiverExpression(expression.Left, ast, symbols, ownedObjectFunctions, pointers);
+            BindPointerReceiverExpression(expression.Right, ast, symbols, ownedObjectFunctions, pointers);
+            foreach (var argument in expression.Arguments)
+            {
+                BindPointerReceiverExpression(argument, ast, symbols, ownedObjectFunctions, pointers);
+            }
+        }
+
+        private static bool IsPointerExpression(ExpressionNode? expression, List<Node> ast,
+            IReadOnlyDictionary<string, ExternalSymbol> symbols, HashSet<string> ownedObjectFunctions,
+            HashSet<string> pointers)
+        {
+            if (expression == null) return false;
+            if (expression.Kind == ExpressionKind.Identifier && expression.Value is { } identifier)
+            {
+                return pointers.Contains(identifier);
+            }
+            if (expression.Kind == ExpressionKind.Call)
+            {
+                if (expression.Left?.ResolvedExternalSymbol is { Kind: ExternalSymbolKind.Type }) return true;
+                if (expression.Left?.ResolvedExternalSymbol is { Kind: ExternalSymbolKind.ValueType }) return false;
+                if (expression.Left?.ResolvedExternalSymbol is { Kind: ExternalSymbolKind.Function, ReturnsOwnedObject: true }) return true;
+                if (expression.Left?.Kind == ExpressionKind.Identifier && expression.Left.Value is { } calleeName)
+                {
+                    if (ownedObjectFunctions.Contains(calleeName)) return true;
+                    return IsObjectPointerTypeName(calleeName, ast, symbols)
+                        && !ast.Any(node => node.Kind == NodeKind.FunctionDeclaration
+                            && string.Equals(GetFunctionDeclarationName(node), calleeName, StringComparison.Ordinal));
+                }
+            }
+            return false;
+        }
+
+        private static bool IsObjectPointerTypeName(string? typeName, List<Node> ast, IReadOnlyDictionary<string, ExternalSymbol> symbols)
+        {
+            if (string.IsNullOrWhiteSpace(typeName)) return false;
+            if (symbols.TryGetValue(typeName, out var symbol))
+            {
+                return symbol.Kind == ExternalSymbolKind.Type;
+            }
+            return ast.Any(node => node.Kind == NodeKind.TypeDeclaration
+                && GetTypeDeclarationKind(node) == "type"
+                && GetTypeBaseTypeName(node) != "value"
+                && string.Equals(GetTypeDeclarationName(node), typeName, StringComparison.Ordinal));
         }
 
         private static IEnumerable<ExpressionNode?> GetExpressionRoots(Node node) => node switch

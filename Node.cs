@@ -76,6 +76,7 @@ namespace Puma
         public ExpressionNode? Right { get; set; }
         public string? DeclaredType { get; set; }
         public ExternalSymbol? ResolvedExternalSymbol { get; set; }
+        public bool IsPointerReceiver { get; set; }
         public List<ExpressionNode> Arguments { get; } = new();
         public SourceSpan? SourceSpan { get; set; }
     }
