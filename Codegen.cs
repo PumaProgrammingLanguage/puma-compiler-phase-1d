@@ -1828,7 +1828,6 @@ namespace Puma
 
             return "[](const auto& value) { "
                 + "if constexpr (requires { value.ToUTF8(); value.Size(); }) { return PumaType::String(value.ToUTF8(), (size_t)value.Size()); } "
-                + "else if constexpr (requires { value.GetCharSize(); }) { return PumaType::String(value); } "
                 + "else { const auto puma_tmp_str_0 = std::to_string(value); return PumaType::String(puma_tmp_str_0.data(), (size_t)puma_tmp_str_0.size()); } "
                 + $"}}({expression})";
         }

@@ -7,7 +7,7 @@ start
 	escaped = "line one\nline two"
 	verbatim = "C:/puma/{examples}" vstr
 	explicitString = "explicit string" str
-	byteCount = currency.GetCharSize()
+	byteCount = currency.Size()
 
 	WriteLn("Characters: {letter} and {currency}; euro UTF-8 bytes={byteCount}")
 	WriteLn(escaped)
