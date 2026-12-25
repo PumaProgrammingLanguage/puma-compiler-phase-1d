@@ -22,7 +22,8 @@ ControlFlow.exe
 | `TextLiterals` | Character and Unicode escapes, UTF-8 byte count, verbatim strings, explicit `str`, escaped braces | Prints `A` and `€` (three UTF-8 bytes), plus a literal path and braces |
 | `NativeRange` | Importing a bundled C++ header, calling a native function, `for`/`in`, indexing | Second element `5`; sum `16` |
 | `TypeMethods` | Importing Puma value and object types, constructing each, calling `SetCount` and `Next` | `ValueCounter result=8` and `ObjectCounter result=8` |
+| `ObjectInheritance` | Two-level object inheritance through Base → Middle → Leaf, inherited properties/functions, and an overridden function | `Object inheritance result=8` |
 
-`NativeRange` uses the bundled `NativeRangeData.h`. `TypeMethods.bat` emits `ValueCounter.hpp`/`ValueCounter.cpp` and `ObjectCounter.hpp`/`ObjectCounter.cpp`, then builds and links `TypeMethods.exe` against both. Both examples use the normal Puma build toolchain and require no additional packages.
+`NativeRange` uses the bundled `NativeRangeData.h`. `TypeMethods.bat` emits `ValueCounter.hpp`/`ValueCounter.cpp` and `ObjectCounter.hpp`/`ObjectCounter.cpp`, then builds and links `TypeMethods.exe` against both. `ObjectInheritance.bat` emits all three object inheritance headers and implementation files, then builds `ObjectInheritance.exe`. These examples use the normal Puma build toolchain and require no additional packages.
 
 This is a native alpha smoke-test collection, not a complete language conformance suite. Records, traits and object ownership, optional values, and the PumaFile API are not demonstrated here. Parser acceptance or generated C++ alone does not count as native coverage.

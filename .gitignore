@@ -366,3 +366,4 @@ ExampleCode/*.cpp
 ExampleCode/*.hpp
 !ExampleCode/StringIteration.cpp
 !ExampleCode/StringIteration.hpp
+planning/.~lock.InstructionsToAI.md#

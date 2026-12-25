@@ -1,0 +1,12 @@
+use
+	PumaConsole
+	ObjectInheritanceBase.puma
+	ObjectInheritanceMiddle.puma
+	ObjectInheritanceLeaf.puma
+
+start
+	counter = ObjectInheritanceLeaf()
+	counter.SetCount(5)
+	result = counter.Next()
+	WriteLn("Object inheritance result={result}")
+	Pause()

@@ -79,6 +79,11 @@ namespace Puma
                 .Where(include => !string.IsNullOrWhiteSpace(include)).ToHashSet(StringComparer.Ordinal);
             var headerIncludes = new HashSet<string>(StringComparer.Ordinal);
             if (interfaceBody.Length > 0) headerIncludes.UnionWith(useIncludes);
+            if (typeDeclarations.Any(node => GetTypeDeclarationKind(node) == "type"
+                && GetTypeBaseTypeName(node) == "object"))
+            {
+                headerIncludes.Add("<PumaType/Object.hpp>");
+            }
             AddPairedIncludes(headerIncludes, signatures, layout);
 
             var sourceIncludes = includes.Where(include => include != "<stdbool>" || useIncludes.Contains(include))
@@ -198,7 +203,9 @@ namespace Puma
         };
 
         private static string? ResolvePairedTypeName(string name, IReadOnlyDictionary<string, ExternalSymbol>? symbols) =>
-            symbols?.GetValueOrDefault(name)?.CppName ?? ToCppQualifiedName(name);
+            name == "object"
+                ? "PumaType::Object"
+                : symbols?.GetValueOrDefault(name)?.CppName ?? ToCppQualifiedName(name);
 
         private static string FormatPairedParameter(Node.ParameterInfo parameter) =>
             FormatParameterDeclaration(parameter, MapPairedType(parameter.Type) ?? "int64_t");
@@ -265,7 +272,7 @@ namespace Puma
             }
             var endsWithProtectedProperties = EmitTypeProperties(node, classBody, "    ", ast, paired: true);
             EmitTypeFunctions(node, classBody, "    ", hasPublicAccess: (isValueType || initializeSection != null) && !endsWithProtectedProperties,
-                definitions: source, ownerName: qualifiedName);
+                definitions: source, ownerName: qualifiedName, emitVirtualFunctions: !isValueType);
             classBody.AppendLine("};");
             AppendScopedCpp(header, classBody, namespaceName);
             header.AppendLine();

@@ -51,12 +51,14 @@ namespace test
         }
 
         [DataTestMethod]
-        [DataRow("type", " : public object")]
+        [DataRow("type", " : public PumaType::Object")]
         [DataRow("trait", "")]
         public void OwnerProperty_ResolvesItsStructuredMethods(string kind, string inheritance)
         {
             var source = $"{kind}\n    Widget{(kind == "type" ? " is object" : "")}\nproperties\n    value = Count()\nfunctions\n    Count() double\n        return 1.25\n";
-            var expected = $"class Widget{inheritance}\n{{\n    // properties\n    protected:\n    auto value = Count();\n\n    // functions\n    public:\n    double Count()\n    {{\n        return 1.25;\n    }}\n}};";
+            var objectInclude = kind == "type" ? "#include <PumaType/Object.hpp>\n\n" : string.Empty;
+            var countModifier = kind == "type" ? "virtual " : string.Empty;
+            var expected = $"{objectInclude}class Widget{inheritance}\n{{\n    // properties\n    protected:\n    auto value = Count();\n\n    // functions\n    public:\n    {countModifier}double Count()\n    {{\n        return 1.25;\n    }}\n}};";
             var ast = new Parser().Parse(new Lexer().Tokenize(source));
             ast.RemoveAll(node => node.Kind == NodeKind.FunctionDeclaration);
             Assert.AreEqual(expected, new Codegen().Generate(ast).Replace("\r\n", "\n").Trim());
@@ -66,7 +68,7 @@ namespace test
         public void DeclaredLowercaseType_IsRecognizedAsConstructor()
         {
             const string source = "type\n    item is object\nproperties\n    value = item()\n";
-            const string expected = "class item : public object\n{\n    // properties\n    protected:\n    auto value = new item();\n};";
+            const string expected = "#include <PumaType/Object.hpp>\n\nclass item : public PumaType::Object\n{\n    // properties\n    protected:\n    auto value = new item();\n};";
             var ast = new Parser().Parse(new Lexer().Tokenize(source));
             Assert.AreEqual(expected, new Codegen().Generate(ast).Replace("\r\n", "\n").Trim());
         }

@@ -87,6 +87,13 @@ namespace Puma
                 includes.Add("<cstdint>");
             }
 
+            if (allNodes.Any(node => node.Kind == NodeKind.TypeDeclaration
+                && GetTypeDeclarationKind(node) == "type"
+                && GetTypeBaseTypeName(node) == "object"))
+            {
+                includes.Add("<PumaType/Object.hpp>");
+            }
+
             var needsStdBool = allNodes.Any(n => n.Kind == NodeKind.AssignmentStatement
                 && GetAssignmentOperator(n) == "="
                 && (ContainsBooleanKeyword(GetAssignmentRightExpression(n))
@@ -314,8 +321,9 @@ namespace Puma
                 "<string>" => 21,
                 "<format>" => 22,
                 "<PumaType/Character.hpp>" => 30,
-                "<PumaType/StringIterator.hpp>" => 31,
-                "<PumaType/String.hpp>" => 32,
+                "<PumaType/Object.hpp>" => 31,
+                "<PumaType/StringIterator.hpp>" => 32,
+                "<PumaType/String.hpp>" => 33,
                 "<PumaConsole/Console.hpp>" => 40,
                 "<PumaFile/Directory.hpp>" => 50,
                 "<PumaFile/Text.hpp>" => 51,
@@ -1242,13 +1250,10 @@ namespace Puma
                 var baseTypeName = GetTypeBaseTypeName(node);
                 var isValueType = baseTypeName == "value";
                 var bases = new List<string>();
-                if (!isValueType && !string.IsNullOrWhiteSpace(baseTypeName) && !(definitions != null && baseTypeName == "object"))
+                if (!isValueType && !string.IsNullOrWhiteSpace(baseTypeName))
                 {
                     var baseName = ResolvePairedTypeName(baseTypeName, symbols);
-                    if (!(string.Equals(baseName, "object", StringComparison.OrdinalIgnoreCase) && GetTypeTraitNames(node).Count > 0))
-                    {
-                        bases.Add($"public {baseName}");
-                    }
+                    bases.Add($"public {baseName}");
                 }
 
                 foreach (var trait in GetTypeTraitNames(node))
@@ -1277,7 +1282,8 @@ namespace Puma
                     sb.AppendLine("    }");
                 }
                 var endsWithProtectedProperties = EmitTypeProperties(node, sb, "    ", ast);
-                EmitTypeFunctions(node, sb, "    ", hasPublicAccess: isValueType && !endsWithProtectedProperties);
+                EmitTypeFunctions(node, sb, "    ", hasPublicAccess: isValueType && !endsWithProtectedProperties,
+                    emitVirtualFunctions: !isValueType);
                 sb.AppendLine("};");
                 sb.AppendLine();
             }
@@ -1472,7 +1478,7 @@ namespace Puma
         }
 
         private static void EmitTypeFunctions(Node node, CppOutput sb, string indent, bool hasPublicAccess = false,
-            CppOutput? definitions = null, string? ownerName = null)
+            CppOutput? definitions = null, string? ownerName = null, bool emitVirtualFunctions = false)
         {
             var protectedFunctions = new List<Node>();
             var publicFunctions = new List<Node>();
@@ -1489,13 +1495,15 @@ namespace Puma
                 }
             }
 
-            EmitFunctionsForAccess(protectedFunctions, "protected", sb, indent, definitions, ownerName);
+            EmitFunctionsForAccess(protectedFunctions, "protected", sb, indent, definitions, ownerName,
+                emitVirtualFunctions: emitVirtualFunctions);
             EmitFunctionsForAccess(publicFunctions, "public", sb, indent, definitions, ownerName,
-                emitAccessLabel: !hasPublicAccess || protectedFunctions.Count > 0);
+                emitAccessLabel: !hasPublicAccess || protectedFunctions.Count > 0,
+                emitVirtualFunctions: emitVirtualFunctions);
         }
 
         private static void EmitFunctionsForAccess(List<Node> functions, string access, CppOutput sb, string indent,
-            CppOutput? definitions, string? ownerName, bool emitAccessLabel = true)
+            CppOutput? definitions, string? ownerName, bool emitAccessLabel = true, bool emitVirtualFunctions = false)
         {
             if (functions.Count == 0)
             {
@@ -1512,7 +1520,7 @@ namespace Puma
             {
                 if (definitions != null)
                 {
-                    sb.AppendMappedLine($"{indent}{FormatFunctionSignature(function, isMember: true, paired: true, includeDefaults: true)};", function.SourceSpan);
+                    sb.AppendMappedLine($"{indent}{(emitVirtualFunctions ? "virtual " : string.Empty)}{FormatFunctionSignature(function, isMember: true, paired: true, includeDefaults: true)};", function.SourceSpan);
                     definitions.AppendMappedLine(FormatFunctionSignature(function, isMember: true, paired: true, ownerName: ownerName), function.SourceSpan);
                     definitions.AppendLine("{");
                     EmitStatements(GetFunctionBody(function) ?? new List<Node>(), definitions, "    ");
@@ -1521,7 +1529,7 @@ namespace Puma
                     continue;
                 }
 
-                sb.AppendLine($"{indent}{FormatFunctionSignature(function, isMember: true)}");
+                sb.AppendLine($"{indent}{(emitVirtualFunctions ? "virtual " : string.Empty)}{FormatFunctionSignature(function, isMember: true)}");
                 sb.AppendLine($"{indent}{{");
                 EmitStatements(GetFunctionBody(function) ?? new List<Node>(), sb, indent + "    ");
                 sb.AppendLine($"{indent}}}");

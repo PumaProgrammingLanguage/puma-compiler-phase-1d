@@ -103,12 +103,13 @@ namespace test
         }
 
         [DataTestMethod]
-        [DataRow("type", " : public object")]
+        [DataRow("type", " : public PumaType::Object")]
         [DataRow("trait", "")]
         public void OwnerProperty_UsesMetadataWithoutTopLevelPropertyNode(string ownerKind, string inheritance)
         {
             var source = $"{ownerKind}\n    Widget{(ownerKind == "type" ? " is object" : "")}\nproperties\n    value = Fetch()\n";
-            var expected = $"class Widget{inheritance}\n{{\n    // properties\n    protected:\n    auto value = Fetch();\n}};";
+            var objectInclude = ownerKind == "type" ? "#include <PumaType/Object.hpp>\n\n" : string.Empty;
+            var expected = $"{objectInclude}class Widget{inheritance}\n{{\n    // properties\n    protected:\n    auto value = Fetch();\n}};";
             var ast = Parse(source);
             ast.RemoveAll(node => node.Kind == NodeKind.PropertyDeclaration);
             Assert.AreEqual(expected, Normalize(new Codegen().Generate(ast, new[] { new ExternalSymbol("Fetch", ExternalSymbolKind.Function) })));
@@ -128,7 +129,7 @@ namespace test
         public void LocalTypeDeclaration_OverridesExternalFunctionMetadata()
         {
             const string source = "type\n    item is object\nproperties\n    value = item()\n";
-            const string expected = "class item : public object\n{\n    // properties\n    protected:\n    auto value = new item();\n};";
+            const string expected = "#include <PumaType/Object.hpp>\n\nclass item : public PumaType::Object\n{\n    // properties\n    protected:\n    auto value = new item();\n};";
             Assert.AreEqual(expected, Normalize(new Codegen().Generate(Parse(source), new[] { new ExternalSymbol("item", ExternalSymbolKind.Function) })));
         }
 

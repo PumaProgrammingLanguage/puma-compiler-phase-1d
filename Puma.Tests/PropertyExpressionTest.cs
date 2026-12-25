@@ -54,8 +54,9 @@ properties
 ";
             const string expected =
 @"#include <cstdint>
+#include <PumaType/Object.hpp>
 
-class Values : public object
+class Values : public PumaType::Object
 {
     // properties
     protected:

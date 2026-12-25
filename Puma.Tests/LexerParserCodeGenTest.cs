@@ -646,7 +646,9 @@ initialize
             var ast = parser.Parse(tokens);
             var generated = codegen.Generate(ast);
             var expected =
-@"class MyType : public object
+@"#include <PumaType/Object.hpp>
+
+class MyType : public PumaType::Object
 {
 public:
     MyType()
@@ -755,9 +757,10 @@ initialize
             var generated = codegen.Generate(ast);
             var expected =
 @"#include <stdbool>
+#include <PumaType/Object.hpp>
 #include <PumaType/String.hpp>
 
-class MyType : public object
+class MyType : public PumaType::Object
 {
 public:
     MyType()

@@ -1552,8 +1552,9 @@ functions
             var generated = codegen.Generate(ast);
             var expected =
 @"#include <cstdint>
+#include <PumaType/Object.hpp>
 
-class DemoType : public object
+class DemoType : public PumaType::Object
 {
     // properties
     protected:
@@ -1561,7 +1562,7 @@ class DemoType : public object
 
     // functions
     public:
-    int64_t GetValue()
+    virtual int64_t GetValue()
     {
         return value;
     }
@@ -1606,8 +1607,9 @@ functions
             var generated = codegen.Generate(ast);
             var expected =
 @"#include <cstdint>
+#include <PumaType/Object.hpp>
 
-class DemoType : public object
+class DemoType : public PumaType::Object
 {
     // properties
     public:
@@ -1615,7 +1617,7 @@ class DemoType : public object
 
     // functions
     protected:
-    int64_t GetValue()
+    virtual int64_t GetValue()
     {
         return value;
     }
@@ -2180,8 +2182,9 @@ functions
 
             var expected =
 @"#include <cstdint>
+#include <PumaType/Object.hpp>
 
-class Shape : public object
+class Shape : public PumaType::Object
 {
     // properties
     protected:
@@ -2190,11 +2193,11 @@ class Shape : public object
 
     // functions
     public:
-    int64_t GetX()
+    virtual int64_t GetX()
     {
         return x;
     }
-    int64_t GetY()
+    virtual int64_t GetY()
     {
         return y;
     }

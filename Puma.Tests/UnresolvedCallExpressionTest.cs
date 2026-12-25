@@ -62,7 +62,7 @@ namespace test
         public void TypeUnresolvedInitializer_RemainsOrdinaryCall(string name)
         {
             var source = $"type\n    Values is object\nproperties\n    value = {name}()\n";
-            var expected = $"class Values : public object\n{{\n    // properties\n    protected:\n    auto value = {name}();\n}};";
+            var expected = $"#include <PumaType/Object.hpp>\n\nclass Values : public PumaType::Object\n{{\n    // properties\n    protected:\n    auto value = {name}();\n}};";
             Assert.AreEqual(expected, Normalize(new Codegen().Generate(Parse(source))));
         }
 
