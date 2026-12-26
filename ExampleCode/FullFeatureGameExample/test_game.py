@@ -32,10 +32,18 @@ class RelicRunTests(unittest.TestCase):
     def test_guard_charges_one_attack_without_stacking(self):
         output = play(" G ", "guard", "a", "attack", "q")
         self.assertEqual(2, output.count("The guardian hits you for 3 damage."))
+        self.assertIn("Your next attack deals 27 damage.", output)
         self.assertIn("You strike for 27 damage!", output)
+        self.assertIn("Your next attack deals 19 damage.", output)
         self.assertIn("You strike for 19 damage!", output)
         self.assertIn("Guardian defeated! You earn 100 points.", output)
         self.assertIn("You leave the ruins with 100 points.", output)
+
+    def test_guard_bonus_survives_free_commands_and_potion(self):
+        output = play("guard", "map", "rules", "potion", "attack", "quit")
+        self.assertEqual(4, output.count("Your next attack deals 27 damage."))
+        self.assertIn("You strike for 27 damage!", output)
+        self.assertIn("Guardian counterattacks survived or faced: 3.", output)
 
     def test_potions_heal_and_cannot_be_used_when_exhausted(self):
         output = play("attack", "potion", "attack", "potion", "potion", "quit")
@@ -62,11 +70,14 @@ class RelicRunTests(unittest.TestCase):
     def test_victory_and_all_rewards(self):
         output = play(*(["attack"] * 11))
         self.assertIn("Guardian treasure available: 0600 points.", output)
+        self.assertIn("guardian health=40 (100.0%)", output)
+        self.assertIn("guardian health=21 (52.5%)", output)
         self.assertIn("stone sentry", output)
         self.assertIn("ember witch", output)
         self.assertIn("moon dragon", output)
         self.assertEqual(3, output.count("Guardian defeated!"))
         self.assertIn("VICTORY! The Moon Relic is yours. Score: 600.", output)
+        self.assertIn("Its inscription shines:\n☾\n★\n☽\n", output.replace("\r\n", "\n"))
         self.assertIn("Guardian counterattacks survived or faced: 8.", output)
 
     def test_defeat(self):

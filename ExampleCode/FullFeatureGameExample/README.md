@@ -25,7 +25,7 @@ Type a command and press Enter. Commands ignore case and surrounding spaces. Typ
 - `quit` / `q` / `5`: leave with your current score. End-of-file also ends the game.
 - `map` / `m` / `6`: show which guardians have been defeated, without spending a turn.
 
-An attack, guard, or used potion spends a turn; a surviving guardian immediately attacks. Invalid commands and unusable potions are free. Defeating a guardian earns 100, 200, or 300 points; defeat all three to win. Your health and potions carry between encounters.
+An attack, guard, or used potion spends a turn; a surviving guardian immediately attacks. Invalid commands and unusable potions are free. Defeating a guardian earns 100, 200, or 300 points; defeat all three to win. Your health and potions carry between encounters. The status display shows the guardian's remaining health percentage and your next attack's damage.
 
 ## Source tour
 
@@ -36,7 +36,9 @@ An attack, guard, or used potion spends a turn; a surviving guardian immediately
 - `Expedition.puma`: a value type that holds the score.
 - `GameSupport.h`: native input and a fixed reward array. The small input adapter distinguishes end-of-file from an empty line; `PumaConsole.ReadLn()` alone does not expose that distinction. It also demonstrates importing a C++ header, iterating a native range, and indexing it.
 
-The game exercises sections and imports, enums, properties, functions with a constant parameter and default argument, object and value types, inheritance and method overriding, traits, method calls, numeric and Boolean values, sized integers, binary literals, arithmetic, bitwise operators and compound assignment, comparisons and logical operators, `if`/`else`, `while`, `repeat`, `break`, `continue`, `for`/`in`, `match`/`when`, returns, and string interpolation including numeric formatting. It is a runnable example, not an exhaustive compiler conformance suite: other supported syntax and library features are demonstrated in the [alpha examples](../README.md) and compiler tests.
+The game exercises sections and imports, enums, properties, functions with a constant parameter and default argument, object and value types, inheritance and method overriding, traits, method calls, numeric and Boolean values, sized integers, floating-point casts, binary literals, arithmetic, bitwise operators and compound assignment, comparisons and logical operators, conditional expressions, `if`/`else`, `while`, `repeat`, `break`, `continue`, `for`/`in` over both a native range and Unicode characters, `match`/`when`, returns, and string interpolation including integer and floating-point formatting. It is a runnable example, not an exhaustive compiler conformance suite: other supported syntax and library features are demonstrated in the [alpha examples](../README.md) and compiler tests.
+
+The game has no save or load feature. An attempted journal using `PumaFile.Text` could not be compiled by the normal command-line compiler: its constructor and open-mode symbols were not resolved, even though isolated code-generation tests inject those symbols. No journal file is created by the game.
 
 ## Automated playthroughs
 

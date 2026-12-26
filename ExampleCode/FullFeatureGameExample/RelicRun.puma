@@ -40,13 +40,19 @@ start
 	damage = 0
 	incoming = 0
 	points = 0
+	guardianPercent = 0.0
+	nextDamage = 0
+	inscription = "☾★☽"
 	repeat
 		if stage > 3 or not hero.IsAlive() or quit
 			break
 		guardian.Prepare(stage)
 		AnnounceGuardian(stage)
 		while guardian.IsAlive() and hero.IsAlive() and not quit
-			WriteLn("Your health={hero.Health()}, potions={hero.Potions()}, guardian health={guardian.Health()}")
+			guardianPercent = (guardian.Health() flt / (25 + stage * 15)) * 100.0
+			nextDamage = AttackDamage(stage) + (hero.GuardBonus() if charged else 0)
+			WriteLn("Your health={hero.Health()}, potions={hero.Potions()}, guardian health={guardian.Health()} ({guardianPercent:.1f}%)")
+			WriteLn("Your next attack deals {nextDamage} damage.")
 			WriteLn("Choose attack, guard, potion, map, rules, or quit:")
 			command = ReadGameCommand()
 			if command < 0
@@ -103,6 +109,9 @@ start
 	else
 		if hero.IsAlive()
 			WriteLn("VICTORY! The Moon Relic is yours. Score: {expedition.Score()}.")
+			WriteLn("Its inscription shines:")
+			for rune in inscription
+				WriteLn(rune)
 		else
 			WriteLn("DEFEAT! The ruins claim another adventurer. Score: {expedition.Score()}.")
 	WriteLn("Guardian counterattacks survived or faced: {turns}.")
