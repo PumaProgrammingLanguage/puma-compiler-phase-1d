@@ -6,12 +6,14 @@ start
 	currency = 20AC hex char
 	escaped = "line one\nline two"
 	verbatim = "C:/puma/{examples}" vstr
+	implicitString = "implicit string"
 	explicitString = "explicit string" str
 	byteCount = currency.Size()
 
 	WriteLn("Characters: {letter} and {currency}; euro UTF-8 bytes={byteCount}")
 	WriteLn(escaped)
 	WriteLn(verbatim)
+	WriteLn(implicitString)
 	WriteLn(explicitString)
 	WriteLn("Escaped braces: {{example}}")
 	Pause()
