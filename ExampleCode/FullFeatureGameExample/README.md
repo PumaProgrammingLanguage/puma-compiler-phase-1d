@@ -30,14 +30,14 @@ An attack, guard, or used potion spends a turn; a surviving guardian immediately
 
 ## Source tour
 
-- `RelicRun.puma`: program entry point, enum commands, turn loop, rules, encounter announcements, and damage calculation.
+- `RelicRun.puma`: program entry point, enum commands, a battle-rules record, turn loop, rules, encounter announcements, and damage calculation.
 - `Vitality.puma`: shared health behavior as a trait.
 - `Adventurer.puma` and `Hero.puma`: an object inheriting a trait, a derived object, and the hero's potion behavior.
 - `Guardian.puma`: another object using the health trait.
 - `Expedition.puma`: a value type that holds the score.
 - `GameSupport.h`: native input and a fixed reward array. The small input adapter distinguishes end-of-file from an empty line; `PumaConsole.ReadLn()` alone does not expose that distinction. It also demonstrates importing a C++ header, iterating a native range, and indexing it.
 
-The game exercises sections and imports, enums, properties, functions with a constant parameter and default argument, object and value types, inheritance and method overriding, traits, method calls, numeric and Boolean values, sized integers, floating-point casts, binary literals, arithmetic, bitwise operators and compound assignment, comparisons and logical operators, conditional expressions, `if`/`else`, `while`, `repeat`, `break`, `continue`, `for`/`in` over both a native range and Unicode characters, `match`/`when`, returns, and string interpolation including integer and floating-point formatting. It is a runnable example, not an exhaustive compiler conformance suite: other supported syntax and library features are demonstrated in the [alpha examples](../README.md) and compiler tests.
+The game exercises sections and imports, enums, records, properties, functions with a constant parameter and default argument, object and value types, inheritance and method overriding, traits, method calls, numeric and Boolean values, sized integers, floating-point casts, binary literals, arithmetic, bitwise operators and compound assignment, comparisons and logical operators, conditional expressions, `if`/`else`, `while`, `repeat`, `break`, `continue`, `for`/`in` over both a native range and Unicode characters, `match`/`when`, returns, and string interpolation including integer and floating-point formatting. It is a runnable example, not an exhaustive compiler conformance suite: other supported syntax and library features are demonstrated in the [alpha examples](../README.md) and compiler tests.
 
 The journal uses `PumaFile.Text.Open`, `WriteLn`, and `Close`; it requires a compiler built from the current source containing the `PumaFile.Text` import support. It appends to the journal only when requested and cannot restore a game.
 

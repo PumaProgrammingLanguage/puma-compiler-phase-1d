@@ -93,6 +93,8 @@ class RelicRunTests(unittest.TestCase):
         self.assertIn("Guardian treasure available: 0600 points.", output)
         self.assertIn("guardian health=40 (100.0%)", output)
         self.assertIn("guardian health=21 (52.5%)", output)
+        self.assertIn("guardian health=55 (100.0%)", output)
+        self.assertIn("guardian health=70 (100.0%)", output)
         self.assertIn("stone sentry", output)
         self.assertIn("ember witch", output)
         self.assertIn("moon dragon", output)

@@ -17,6 +17,12 @@ enums
 		Map
 		Journal
 
+records
+	BattleRules
+		guardDivisor = 3 int
+		guardianBaseHealth = 25 int
+		guardianHealthPerStage = 15 int
+
 properties
 	turns = 0 int
 
@@ -27,6 +33,7 @@ start
 	hero = Hero()
 	guardian = Guardian()
 	expedition = Expedition()
+	rules = BattleRules()
 	rewards = GuardianRewards()
 	possibleScore = 0
 	for reward in rewards
@@ -42,16 +49,18 @@ start
 	damage = 0
 	incoming = 0
 	points = 0
+	guardianMaximum = 0
 	guardianPercent = 0.0
 	nextDamage = 0
 	inscription = "☾★☽"
 	repeat
 		if stage > 3 or not hero.IsAlive() or quit
 			break
-		guardian.Prepare(stage)
+		guardianMaximum = rules.guardianBaseHealth + stage * rules.guardianHealthPerStage
+		guardian.Prepare(stage, guardianMaximum)
 		AnnounceGuardian(stage)
 		while guardian.IsAlive() and hero.IsAlive() and not quit
-			guardianPercent = (guardian.Health() flt / (25 + stage * 15)) * 100.0
+			guardianPercent = (guardian.Health() flt / guardianMaximum) * 100.0
 			nextDamage = AttackDamage(stage) + (hero.GuardBonus() if charged else 0)
 			WriteLn("Your health={hero.Health()}, potions={hero.Potions()}, guardian health={guardian.Health()} ({guardianPercent:.1f}%)")
 			WriteLn("Your next attack deals {nextDamage} damage.")
@@ -103,7 +112,7 @@ start
 				turns += 1
 				incoming = guardian.Power()
 				if guarding
-					incoming = incoming / 3
+					incoming = incoming / rules.guardDivisor
 				hero.TakeDamage(incoming)
 				WriteLn("The guardian hits you for {incoming} damage.")
 		if not guardian.IsAlive()
