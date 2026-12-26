@@ -88,6 +88,21 @@ class RelicRunTests(unittest.TestCase):
             self.assertIn("Could not write RelicRunJournal.txt", output)
             self.assertIn("Guardian counterattacks survived or faced: 0.", output)
 
+    def test_log_reads_first_entry_without_spending_a_turn(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = play("journal", "attack", "journal", "log", "quit", cwd=directory)
+            self.assertIn("First journal entry: Stage=1, health=100, potions=2, score=0", output)
+            self.assertIn("Guardian counterattacks survived or faced: 1.", output)
+
+    def test_log_reports_missing_and_empty_journal(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = play("l", "quit", cwd=directory)
+            self.assertIn("Could not open RelicRunJournal.txt for reading.", output)
+            Path(directory, "RelicRunJournal.txt").touch()
+            output = play("8", "quit", cwd=directory)
+            self.assertIn("The first journal entry is empty or could not be read.", output)
+            self.assertIn("Guardian counterattacks survived or faced: 0.", output)
+
     def test_victory_and_all_rewards(self):
         output = play(*(["attack"] * 11))
         self.assertIn("Guardian treasure available: 0600 points.", output)
