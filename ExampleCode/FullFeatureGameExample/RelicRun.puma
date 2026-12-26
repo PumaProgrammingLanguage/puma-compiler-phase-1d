@@ -1,0 +1,145 @@
+use
+	PumaConsole
+	GameSupport.h
+	Hero.puma
+	Guardian.puma
+	Expedition.puma
+
+enums
+	Command
+		Invalid
+		Attack
+		Guard
+		Potion
+		Rules
+		Quit
+		Map
+
+properties
+	turns = 0 int
+
+start
+	WriteLn("=== RELIC RUN: the three guardians ===")
+	WriteLn("The Moon Relic awaits beyond three guardians.")
+	WriteLn("Enter rules at any prompt to learn how to play.")
+	hero = Hero()
+	guardian = Guardian()
+	expedition = Expedition()
+	rewards = GuardianRewards()
+	possibleScore = 0
+	for reward in rewards
+		possibleScore += reward
+	WriteLn("Guardian treasure available: {possibleScore:04d} points.")
+	stage = 1 int16
+	cleared = 0
+	quit = false
+	command = 0
+	guarding = false
+	charged = false
+	action = false
+	damage = 0
+	incoming = 0
+	points = 0
+	repeat
+		if stage > 3 or not hero.IsAlive() or quit
+			break
+		guardian.Prepare(stage)
+		AnnounceGuardian(stage)
+		while guardian.IsAlive() and hero.IsAlive() and not quit
+			WriteLn("Your health={hero.Health()}, potions={hero.Potions()}, guardian health={guardian.Health()}")
+			WriteLn("Choose attack, guard, potion, map, rules, or quit:")
+			command = ReadGameCommand()
+			if command < 0
+				WriteLn("Input closed. Your expedition ends here.")
+				quit = true
+				continue
+			guarding = false
+			action = true
+			match command
+				when Attack
+					damage = AttackDamage(stage)
+					if charged
+						damage += hero.GuardBonus()
+						charged = false
+					guardian.TakeDamage(damage)
+					WriteLn("You strike for {damage} damage!")
+				when Guard
+					guarding = true
+					charged = true
+					WriteLn("You brace for the attack and prepare a stronger strike.")
+				when Potion
+					if hero.DrinkPotion()
+						WriteLn("You drink a potion and recover up to 35 health.")
+					else
+						WriteLn("You cannot use a potion now; no turn was spent.")
+						action = false
+				when Rules
+					ShowRules()
+					action = false
+				when Map
+					ShowMap(cleared)
+					action = false
+				when Quit
+					quit = true
+					action = false
+				when Invalid
+					WriteLn("Unknown command. Type rules for help.")
+					action = false
+			if action and guardian.IsAlive()
+				turns += 1
+				incoming = guardian.Power()
+				if guarding
+					incoming = incoming / 3
+				hero.TakeDamage(incoming)
+				WriteLn("The guardian hits you for {incoming} damage.")
+		if not guardian.IsAlive()
+			points = rewards[stage - 1]
+			cleared |= 1 << (stage - 1)
+			expedition.AddScore(points)
+			WriteLn("Guardian defeated! You earn {points} points.")
+			stage += 1
+	if quit
+		WriteLn("You leave the ruins with {expedition.Score()} points.")
+	else
+		if hero.IsAlive()
+			WriteLn("VICTORY! The Moon Relic is yours. Score: {expedition.Score()}.")
+		else
+			WriteLn("DEFEAT! The ruins claim another adventurer. Score: {expedition.Score()}.")
+	WriteLn("Guardian counterattacks survived or faced: {turns}.")
+
+functions
+	AttackDamage(stage int const, baseDamage int = 18) int
+		return baseDamage + stage % 2
+
+	AnnounceGuardian(stage int)
+		match stage
+			when 1
+				WriteLn("A stone sentry blocks the entrance!")
+			when 2
+				WriteLn("An ember witch emerges from the shadows!")
+			when 3
+				WriteLn("The moon dragon wakes beneath the relic!")
+
+	ShowMap(cleared int)
+		WriteLn("EXPEDITION MAP")
+		if (cleared & 1 bin) != 0
+			WriteLn("[cleared] Stone sentry")
+		else
+			WriteLn("[waiting] Stone sentry")
+		if (cleared & 10 bin) != 0
+			WriteLn("[cleared] Ember witch")
+		else
+			WriteLn("[waiting] Ember witch")
+		if (cleared & 100 bin) != 0
+			WriteLn("[cleared] Moon dragon")
+		else
+			WriteLn("[waiting] Moon dragon")
+
+	ShowRules()
+		WriteLn("RULES: Defeat all three guardians before your health reaches zero.")
+		WriteLn("Attack deals 18 or 19 damage. Guard reduces that turn's hit to one third.")
+		WriteLn("Guard also adds 8 to your next attack; guarding again does not stack.")
+		WriteLn("A potion restores 35 health, up to 100; you start with two.")
+		WriteLn("Attack, guard, and a used potion take a turn; a living guardian hits back.")
+		WriteLn("Map, rules, invalid commands, and unusable potions do not take a turn.")
+		WriteLn("Commands: attack/a/1, guard/g/2, potion/p/3, rules/r/4, quit/q/5, map/m/6.")

@@ -1,0 +1,5 @@
+*.cpp
+*.hpp
+*.exe
+*.obj
+*.pdb

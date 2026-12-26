@@ -1,0 +1,49 @@
+# Relic Run
+
+A small, deterministic, turn-based console adventure written in Puma. Defeat the stone sentry, ember witch, and moon dragon to claim the Moon Relic!
+
+## Build and play
+
+Install the current Puma compiler and standard library as described in [INSTALL.md](../../INSTALL.md). Set `PUMA_STDLIB_ROOT` to the installed standard-library root. From an **x64 Visual Studio developer command prompt**, with the current `puma` executable and `clang++` on `PATH`, run:
+
+```cmd
+cd ExampleCode\FullFeatureGameExample
+Build.bat
+RelicRun.exe
+```
+
+`Build.bat` generates C++ and compiles the separate Puma files into one executable. It stops if any compilation fails. Generated files and the executable are ignored by Git.
+
+## How to play
+
+Type a command and press Enter. Commands ignore case and surrounding spaces. Type `rules`, `r`, or `4` at any prompt to see the rules in the game.
+
+- `attack` / `a` / `1`: deal 18 damage against the witch, or 19 against the sentry and dragon.
+- `guard` / `g` / `2`: reduce this turn's hit to one third, rounded down, and add 8 damage to your next attack. Multiple guards do not stack; the bonus remains until you attack.
+- `potion` / `p` / `3`: restore 35 health up to the maximum of 100. You start with two. A potion cannot be used at full health or when none remain.
+- `rules` / `r` / `4`: show the rules without spending a turn.
+- `quit` / `q` / `5`: leave with your current score. End-of-file also ends the game.
+- `map` / `m` / `6`: show which guardians have been defeated, without spending a turn.
+
+An attack, guard, or used potion spends a turn; a surviving guardian immediately attacks. Invalid commands and unusable potions are free. Defeating a guardian earns 100, 200, or 300 points; defeat all three to win. Your health and potions carry between encounters.
+
+## Source tour
+
+- `RelicRun.puma`: program entry point, enum commands, turn loop, rules, encounter announcements, and damage calculation.
+- `Vitality.puma`: shared health behavior as a trait.
+- `Adventurer.puma` and `Hero.puma`: an object inheriting a trait, a derived object, and the hero's potion behavior.
+- `Guardian.puma`: another object using the health trait.
+- `Expedition.puma`: a value type that holds the score.
+- `GameSupport.h`: native input and a fixed reward array. The small input adapter distinguishes end-of-file from an empty line; `PumaConsole.ReadLn()` alone does not expose that distinction. It also demonstrates importing a C++ header, iterating a native range, and indexing it.
+
+The game exercises sections and imports, enums, properties, functions with a constant parameter and default argument, object and value types, inheritance and method overriding, traits, method calls, numeric and Boolean values, sized integers, binary literals, arithmetic, bitwise operators and compound assignment, comparisons and logical operators, `if`/`else`, `while`, `repeat`, `break`, `continue`, `for`/`in`, `match`/`when`, returns, and string interpolation including numeric formatting. It is a runnable example, not an exhaustive compiler conformance suite: other supported syntax and library features are demonstrated in the [alpha examples](../README.md) and compiler tests.
+
+## Automated playthroughs
+
+After building, run from this directory (Python 3 is needed only for these checks):
+
+```cmd
+python test_game.py -v
+```
+
+The tests exercise victory, defeat, rules, map progress, guarding, potion use and exhaustion, input aliases, invalid input, quitting, and end-of-file.

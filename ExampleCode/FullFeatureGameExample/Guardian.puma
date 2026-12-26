@@ -1,0 +1,17 @@
+use
+	Vitality.puma
+
+type
+	Guardian is object has Vitality
+
+properties
+	power = 0 int
+
+functions
+	Prepare(stage int) int
+		power = 6 + stage * 3
+		SetHealth(25 + stage * 15)
+		return power
+
+	Power() int
+		return power

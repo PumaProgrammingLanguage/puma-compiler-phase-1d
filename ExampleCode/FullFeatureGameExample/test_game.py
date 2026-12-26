@@ -1,0 +1,93 @@
+"""Run after Build.bat to exercise Relic Run as a native executable."""
+
+import subprocess
+import unittest
+from pathlib import Path
+
+
+GAME = Path(__file__).with_name("RelicRun.exe")
+
+
+def play(*commands):
+    result = subprocess.run(
+        [str(GAME)],
+        input="".join(command + "\n" for command in commands).encode("utf-8"),
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        timeout=10,
+        check=True,
+    )
+    return result.stdout.decode("utf-8")
+
+
+class RelicRunTests(unittest.TestCase):
+    def test_rules_invalid_and_unusable_potion_cost_no_turn(self):
+        output = play("rules", "nonsense", "potion", "quit")
+        self.assertIn("RULES: Defeat all three guardians", output)
+        self.assertIn("Unknown command.", output)
+        self.assertIn("You cannot use a potion now", output)
+        self.assertIn("Guardian counterattacks survived or faced: 0.", output)
+        self.assertNotIn("The guardian hits you", output)
+
+    def test_guard_charges_one_attack_without_stacking(self):
+        output = play(" G ", "guard", "a", "attack", "q")
+        self.assertEqual(2, output.count("The guardian hits you for 3 damage."))
+        self.assertIn("You strike for 27 damage!", output)
+        self.assertIn("You strike for 19 damage!", output)
+        self.assertIn("Guardian defeated! You earn 100 points.", output)
+        self.assertIn("You leave the ruins with 100 points.", output)
+
+    def test_potions_heal_and_cannot_be_used_when_exhausted(self):
+        output = play("attack", "potion", "attack", "potion", "potion", "quit")
+        self.assertEqual(2, output.count("You drink a potion"))
+        self.assertIn("You cannot use a potion now", output)
+        self.assertIn("Your health=91, potions=0", output)
+        self.assertIn("Guardian counterattacks survived or faced: 4.", output)
+
+    def test_map_tracks_defeated_guardians_without_spending_a_turn(self):
+        output = play("map", "attack", "attack", "attack", "m",
+                      "attack", "attack", "attack", "attack", "6", "quit")
+        maps = output.split("EXPEDITION MAP")[1:]
+        self.assertEqual(3, len(maps))
+        self.assertIn("[waiting] Stone sentry", maps[0])
+        self.assertIn("[waiting] Ember witch", maps[0])
+        self.assertIn("[waiting] Moon dragon", maps[0])
+        self.assertIn("[cleared] Stone sentry", maps[1])
+        self.assertIn("[waiting] Ember witch", maps[1])
+        self.assertIn("[cleared] Stone sentry", maps[2])
+        self.assertIn("[cleared] Ember witch", maps[2])
+        self.assertIn("[waiting] Moon dragon", maps[2])
+        self.assertIn("Guardian counterattacks survived or faced: 5.", output)
+
+    def test_victory_and_all_rewards(self):
+        output = play(*(["attack"] * 11))
+        self.assertIn("Guardian treasure available: 0600 points.", output)
+        self.assertIn("stone sentry", output)
+        self.assertIn("ember witch", output)
+        self.assertIn("moon dragon", output)
+        self.assertEqual(3, output.count("Guardian defeated!"))
+        self.assertIn("VICTORY! The Moon Relic is yours. Score: 600.", output)
+        self.assertIn("Guardian counterattacks survived or faced: 8.", output)
+
+    def test_defeat(self):
+        output = play(*(["guard"] * 34))
+        self.assertIn("DEFEAT!", output)
+        self.assertIn("Guardian counterattacks survived or faced: 34.", output)
+        self.assertNotIn("VICTORY!", output)
+
+    def test_closed_input_ends_without_spinning(self):
+        output = play()
+        self.assertIn("Input closed. Your expedition ends here.", output)
+        self.assertIn("You leave the ruins with 0 points.", output)
+
+    def test_aliases_case_and_whitespace(self):
+        output = play("  RuLeS  ", "1", "2", "3", "5")
+        self.assertIn("RULES:", output)
+        self.assertIn("You strike for 19 damage!", output)
+        self.assertIn("The guardian hits you for 3 damage.", output)
+        self.assertIn("You drink a potion", output)
+        self.assertIn("You leave the ruins", output)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -28,6 +28,7 @@ Backslash escapes `\\`, `\u`, `\U`, `\x`, and octal escapes are not supported. U
 | `TypeMethods` | Importing Puma value and object types, constructing each, calling `SetCount` and `Next` | `ValueCounter result=8` and `ObjectCounter result=8` |
 | `ObjectInheritance` | Two-level object inheritance through Base → Middle → Leaf, inherited properties/functions, and an overridden function | `Object inheritance result=8` |
 | `GameDamageable` | A game trait with health behavior inherited by an enemy object | Prints attack, damage, healing, alive, and defeated status |
+| [Relic Run](FullFeatureGameExample/README.md) | Multi-file game using traits, inheritance, value types, native interop, control flow, and formatting | Playable turn-based adventure with rules on demand |
 
 `NativeRange` uses the bundled `NativeRangeData.h`. `TypeMethods.bat` emits `ValueCounter.hpp`/`ValueCounter.cpp` and `ObjectCounter.hpp`/`ObjectCounter.cpp`, then builds and links `TypeMethods.exe` against both. `ObjectInheritance.bat` emits all three object inheritance headers and implementation files, then builds `ObjectInheritance.exe`. `GameDamageable.bat` emits the trait and enemy object headers and implementation files, then builds `GameDamageableExample.exe` against both. These examples use the normal Puma build toolchain and require no additional packages.
 
