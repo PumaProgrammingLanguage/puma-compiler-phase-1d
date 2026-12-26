@@ -60,7 +60,9 @@ namespace Puma
         Binary,
         MemberAccess,
         Index,
-        Call
+        Call,
+        InterpolatedString,
+        StringConversion
     }
 
     internal readonly record struct SourceSpan(int StartLine, int StartColumn, int EndLine, int EndColumn);
@@ -69,10 +71,12 @@ namespace Puma
     {
         public ExpressionKind Kind { get; set; }
         public string? Value { get; set; }
+        public string? FormatSpecifier { get; set; }
         public ExpressionNode? Left { get; set; }
         public ExpressionNode? Right { get; set; }
         public string? DeclaredType { get; set; }
         public ExternalSymbol? ResolvedExternalSymbol { get; set; }
+        public bool IsPointerReceiver { get; set; }
         public List<ExpressionNode> Arguments { get; } = new();
         public SourceSpan? SourceSpan { get; set; }
     }
@@ -102,12 +106,14 @@ namespace Puma
     {
         public string Name { get; set; } = string.Empty;
         public ExpressionNode? ValueExpression { get; set; }
+        public SourceSpan? SourceSpan { get; set; }
     }
 
     internal sealed class RecordMemberInfo
     {
         public string Name { get; set; } = string.Empty;
         public ExpressionNode? ValueExpression { get; set; }
+        public SourceSpan? SourceSpan { get; set; }
     }
 
     internal sealed class RecordDeclarationAstNode : Node
@@ -127,7 +133,6 @@ namespace Puma
         public string? Target { get; set; }
         public string? Alias { get; set; }
         public bool IsFilePath { get; set; }
-        public SourceSpan? SourceSpan { get; set; }
         public ResolvedPumaImport? ResolvedImport { get; set; }
 
         public UseStatementAstNode()
@@ -351,6 +356,7 @@ namespace Puma
         }
         public NodeKind Kind { get; set; } = NodeKind.Section;
         public Section Section { get; set; } = Section.None;
+        public SourceSpan? SourceSpan { get; set; }
 
         public Node()
         {

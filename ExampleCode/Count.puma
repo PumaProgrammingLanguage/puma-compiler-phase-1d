@@ -1,0 +1,25 @@
+﻿// Example code for the Puma compiler
+// Count from 1 to 10 using the Counter module
+use 
+	Counter.puma
+	PumaConsole
+
+properties
+	myCount = 0 int
+
+start
+	myCount = Counter.SetCount(1)
+	while myCount <= 10
+		WriteLn("myCount = {myCount}")
+		myCount = Counter.Next()
+
+	WriteLn("")
+
+	myCount = Counter.SetCount(101)
+	repeat
+		WriteLn("myCount = {myCount}")
+		myCount = Counter.Next()
+		if myCount > 110
+			break
+
+	Pause()

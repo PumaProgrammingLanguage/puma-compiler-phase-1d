@@ -1,3 +1,20 @@
+// LLVM Compiler for the Puma programming language
+//   as defined in the document "The Puma Programming Language Specification"
+//   available at https://github.com/ThePumaProgrammingLanguage
+//
+// Copyright © 2024-2026 by Darryl Anthony Burchfield
+//
+//   Licensed under the Apache License, Version 2.0 (the "License") WITH LLVM-exception;
+//   you may not use this file except in compliance with the License.
+//   You may obtain a copy of the License at
+//       http://www.apache.org/licenses/LICENSE-2.0
+//
+//   Unless required by applicable law or agreed to in writing, software
+//   distributed under the License is distributed on an "AS IS" BASIS,
+//   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+//   See the License for the specific language governing permissions and
+//   limitations under the License.
+
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Puma;
 
@@ -13,7 +30,7 @@ namespace test
         [DataRow("0xFE", "(int64_t)0xFE", "#include <cstdint>\n\n")]
         [DataRow("(1) int16", "(int16_t) 1", "#include <cstdint>\n\n")]
         [DataRow("1 uint8 + 2 int16", "((uint8_t)1 + (int16_t)2)", "#include <cstdint>\n\n")]
-        [DataRow("str", "PumaType::String(\"\", sizeof(\"\") - 1)", "#include <PumaType/String.hpp>\n\n")]
+        [DataRow("str", "PumaType::String(\"\", (size_t)(sizeof(\"\") - 1))", "#include <PumaType/String.hpp>\n\n")]
         public void GlobalProperty_FormatsStructuredInitializer(string expression, string expectedInitializer, string headers)
         {
             var source = $"properties\n    value = {expression}\n";
@@ -37,14 +54,64 @@ properties
 ";
             const string expected =
 @"#include <cstdint>
+#include <PumaType/Object.hpp>
 
-class Values : public object
+class Values : public PumaType::Object
 {
     // properties
     protected:
     auto exponent = (double)1.25e+3;
     auto negative = (int16_t)-42;
     auto hex = (int64_t)0xFE;
+};";
+            var ast = new Parser().Parse(new Lexer().Tokenize(source));
+            Assert.AreEqual(expected.Replace("\r\n", "\n"), new Codegen().Generate(ast).Replace("\r\n", "\n").Trim());
+        }
+
+        [TestMethod]
+        public void ValueTypeProperties_PreserveProtectedAndPublicAccess()
+        {
+            const string source =
+@"type
+    Values is value
+
+properties
+    hidden = 1
+    secret = 2 private
+    visible = 3 public
+
+functions
+    Hide() private int
+        return hidden
+
+    Show() int
+        return visible
+";
+            const string expected =
+@"#include <cstdint>
+
+struct Values
+{
+    // properties
+    protected:
+    auto hidden = (int64_t)1;
+    auto secret = (int64_t)2;
+    // properties
+    public:
+    auto visible = (int64_t)3;
+
+    // functions
+    protected:
+    int64_t Hide()
+    {
+        return hidden;
+    }
+    // functions
+    public:
+    int64_t Show()
+    {
+        return visible;
+    }
 };";
             var ast = new Parser().Parse(new Lexer().Tokenize(source));
             Assert.AreEqual(expected.Replace("\r\n", "\n"), new Codegen().Generate(ast).Replace("\r\n", "\n").Trim());

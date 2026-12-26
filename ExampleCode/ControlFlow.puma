@@ -1,0 +1,30 @@
+start
+	index = 0
+	total = 0
+	while index < 6
+		index += 1
+		if index == 2
+			continue
+		if index == 5
+			break
+		total += index
+
+	if total == 8
+		PumaConsole.WriteLn("while/continue/break: total is 8")
+	else
+		PumaConsole.WriteLn("while/continue/break: total is {total}")
+
+	count = 0
+	repeat
+		count += 1
+		if count >= 2
+			break
+	
+	WriteLn("repeat: {count} iterations")
+	
+	match count
+		when 1
+			PumaConsole.WriteLn("match: one")
+		when 2
+			PumaConsole.WriteLn("match: two")
+	Pause()

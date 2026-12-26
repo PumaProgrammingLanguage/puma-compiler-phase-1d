@@ -1,0 +1,17 @@
+use
+	PumaConsole
+	ValueCounter.puma
+	ObjectCounter.puma
+
+start
+	valueCounter = ValueCounter()
+	valueCounter.SetCount(7)
+	valueResult = valueCounter.Next()
+
+	objectCounter = ObjectCounter()
+	objectCounter.SetCount(7)
+	objectResult = objectCounter.Next()
+
+	WriteLn("ValueCounter result={valueResult}")
+	WriteLn("ObjectCounter result={objectResult}")
+	Pause()

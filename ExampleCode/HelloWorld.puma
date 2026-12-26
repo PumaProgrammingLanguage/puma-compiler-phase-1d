@@ -1,0 +1,4 @@
+// Hello World program in Puma language
+PumaConsole.WriteLn("Hello, World!");
+// Wait for user input before closing the program
+PumaConsole.Pause();

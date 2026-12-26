@@ -1,0 +1,24 @@
+use
+	Adventurer.puma
+
+type
+	Hero is Adventurer
+
+properties
+	potions = 2 int
+
+functions
+	Potions() int
+		return potions
+
+	GuardBonus() int
+		return 8
+
+	DrinkPotion() bool
+		if potions <= 0
+			return false
+		if health >= 100
+			return false
+		potions -= 1
+		Heal(35)
+		return true

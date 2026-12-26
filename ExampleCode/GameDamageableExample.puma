@@ -1,0 +1,18 @@
+use
+	PumaConsole
+	GameEnemy.puma
+
+start
+	enemy = GameEnemy()
+	WriteLn("Attack={enemy.Attack()}")
+	WriteLn("Damage={enemy.TakeDamage(15)}")
+	WriteLn("Health={enemy.HealthValue()}")
+	WriteLn("Heal={enemy.Heal(10)}")
+	if enemy.IsAlive()
+		WriteLn("Status=alive")
+	enemy.TakeDamage(200)
+	if enemy.IsAlive()
+		WriteLn("Status=alive")
+	else
+		WriteLn("Status=defeated")
+	Pause()

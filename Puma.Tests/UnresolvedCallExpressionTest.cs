@@ -1,3 +1,20 @@
+// LLVM Compiler for the Puma programming language
+//   as defined in the document "The Puma Programming Language Specification"
+//   available at https://github.com/ThePumaProgrammingLanguage
+//
+// Copyright © 2024-2026 by Darryl Anthony Burchfield
+//
+//   Licensed under the Apache License, Version 2.0 (the "License") WITH LLVM-exception;
+//   you may not use this file except in compliance with the License.
+//   You may obtain a copy of the License at
+//       http://www.apache.org/licenses/LICENSE-2.0
+//
+//   Unless required by applicable law or agreed to in writing, software
+//   distributed under the License is distributed on an "AS IS" BASIS,
+//   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+//   See the License for the specific language governing permissions and
+//   limitations under the License.
+
 using System.Diagnostics;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Puma;
@@ -45,7 +62,7 @@ namespace test
         public void TypeUnresolvedInitializer_RemainsOrdinaryCall(string name)
         {
             var source = $"type\n    Values is object\nproperties\n    value = {name}()\n";
-            var expected = $"class Values : public object\n{{\n    // properties\n    protected:\n    auto value = {name}();\n}};";
+            var expected = $"#include <PumaType/Object.hpp>\n\nclass Values : public PumaType::Object\n{{\n    // properties\n    protected:\n    auto value = {name}();\n}};";
             Assert.AreEqual(expected, Normalize(new Codegen().Generate(Parse(source))));
         }
 
@@ -93,7 +110,7 @@ namespace test
         public void CliNativeHeaderOnly_UnresolvedUpperAndLowerCallsRemainOrdinary(bool emitOnly)
         {
             const string source = "use\n    Native\nproperties\n    upper = Fetch()\n    lower = fetch()\nstart\n    Verify()\n";
-            const string expected = "#include <Native>\n\nauto upper = Fetch();\nauto lower = fetch();\n\n// start\nint main()\n{\n    Verify();\n    return 0;\n}";
+            const string expected = "#include \"main.hpp\"\n\n#include <Native>\n\nstatic decltype(Fetch()) upper = Fetch();\nstatic decltype(fetch()) lower = fetch();\n\n// start\nint main()\n{\n    Verify();\n    return 0;\n}";
             var directory = Path.Combine(Path.GetTempPath(), $"PumaUnresolvedTests-{Guid.NewGuid():N}");
             Directory.CreateDirectory(directory);
             try
@@ -131,7 +148,7 @@ namespace test
                 process.WaitForExit();
                 output.GetAwaiter().GetResult();
                 Assert.AreEqual(0, process.ExitCode, error.GetAwaiter().GetResult());
-                Assert.AreEqual(expected, Normalize(File.ReadAllText(Path.ChangeExtension(sourcePath, ".cpp"))));
+                Assert.AreEqual(GeneratedCppExpectations.Disclaimer + expected, Normalize(GeneratedCppExpectations.WithoutLineDirectives(File.ReadAllText(Path.ChangeExtension(sourcePath, ".cpp")))));
                 if (!emitOnly)
                 {
                     using var executable = Process.Start(new ProcessStartInfo { FileName = executablePath, UseShellExecute = false });

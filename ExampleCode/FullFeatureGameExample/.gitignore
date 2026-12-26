@@ -1,0 +1,6 @@
+*.cpp
+*.hpp
+*.exe
+*.obj
+*.pdb
+RelicRunJournal.txt

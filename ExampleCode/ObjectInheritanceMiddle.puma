@@ -1,0 +1,10 @@
+use
+	ObjectInheritanceBase.puma
+
+type
+	ObjectInheritanceMiddle is ObjectInheritanceBase
+
+functions
+	Next() int
+		count = count + 2
+		return count

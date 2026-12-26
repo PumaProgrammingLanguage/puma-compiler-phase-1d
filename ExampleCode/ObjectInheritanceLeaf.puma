@@ -1,0 +1,10 @@
+use
+	ObjectInheritanceMiddle.puma
+
+type
+	ObjectInheritanceLeaf is ObjectInheritanceMiddle
+
+functions
+	Next() int
+		count = count + 3
+		return count

@@ -1,3 +1,20 @@
+// LLVM Compiler for the Puma programming language
+//   as defined in the document "The Puma Programming Language Specification"
+//   available at https://github.com/ThePumaProgrammingLanguage
+//
+// Copyright © 2024-2026 by Darryl Anthony Burchfield
+//
+//   Licensed under the Apache License, Version 2.0 (the "License") WITH LLVM-exception;
+//   you may not use this file except in compliance with the License.
+//   You may obtain a copy of the License at
+//       http://www.apache.org/licenses/LICENSE-2.0
+//
+//   Unless required by applicable law or agreed to in writing, software
+//   distributed under the License is distributed on an "AS IS" BASIS,
+//   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+//   See the License for the specific language governing permissions and
+//   limitations under the License.
+
 using System.Diagnostics;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Puma;
@@ -17,8 +34,8 @@ namespace test
         };
 
         [DataTestMethod]
-        [DataRow("\"hello file\"", "PumaType::String(\"hello file\", sizeof(\"hello file\") - 1)", "hello file", false)]
-        [DataRow("\"café\"", "PumaType::String(\"café\", sizeof(\"café\") - 1)", "café", false)]
+        [DataRow("\"hello file\"", "PumaType::String(\"hello file\", (size_t)(sizeof(\"hello file\") - 1))", "hello file", false)]
+        [DataRow("\"café\"", "PumaType::String(\"café\", (size_t)(sizeof(\"café\") - 1))", "café", false)]
         [DataRow("'A'", "PumaType::Character(reinterpret_cast<const uint8_t*>(\"\\x41\"))", "A", true)]
         public void TextWriteAndRead_EmitExactOutputAndExecuteRoundTrip(string literal, string initializer, string text, bool character)
         {
@@ -64,13 +81,30 @@ namespace test
         public void TextOpenAndClose_EmitExactOutputAndExecuteAgainstRuntime()
         {
             const string source = "use\n    PumaFile.Text\nfunctions\n    Save(path str)\n        file = PumaFile.Text()\n        file.Open(path, PumaFile.Text.OpenMode.WRITE_NEW)\n        text = \"hello file\"\n        file.WriteLn(text)\n        file.Close()\n";
-            const string expected = "#include <PumaType/String.hpp>\n#include <PumaFile/Text.hpp>\n\n// functions\nvoid Save(PumaType::String path)\n{\n    auto file = PumaFile::Text();\n    file.Open(path, PumaFile::Text::OpenMode::WRITE_NEW);\n    auto text = PumaType::String(\"hello file\", sizeof(\"hello file\") - 1);\n    file.WriteLn(text);\n    file.Close();\n}";
+            const string expected = "#include <PumaType/String.hpp>\n#include <PumaFile/Text.hpp>\n\n// functions\nvoid Save(PumaType::String path)\n{\n    auto file = PumaFile::Text();\n    file.Open(path, PumaFile::Text::OpenMode::WRITE_NEW);\n    auto text = PumaType::String(\"hello file\", (size_t)(sizeof(\"hello file\") - 1));\n    file.WriteLn(text);\n    file.Close();\n}";
             var result = Generate(source);
             Assert.AreEqual(expected, Normalize(result.SourceCode));
             CollectionAssert.AreEqual(new[] { "PumaFile", "PumaType" }, result.RequiredRuntimeLibraries.ToArray());
             const string nativeAssertions = "\nint main()\n{\n    PumaType::String path(\"opened.txt\", sizeof(\"opened.txt\") - 1);\n    Save(path);\n    PumaFile::Text file;\n    if (!file.Open(path, PumaFile::Text::OpenMode::READ)) return 1;\n    file.Close();\n    return file.IsOpen() ? 2 : 0;\n}\n";
             CompileAndRun(result, nativeAssertions, directory =>
                 Assert.AreEqual("hello file\n", File.ReadAllText(Path.Combine(directory, "opened.txt")).Replace("\r\n", "\n")));
+        }
+
+        [DataTestMethod]
+        [DataRow("PumaFile.Text", "PumaFile.Text", "READ")]
+        [DataRow("PumaFile.Text as T", "T", "WRITE")]
+        [DataRow("PumaFile.Text as T", "T", "WRITE_NEW")]
+        [DataRow("PumaFile.Text as T", "T", "READ_WRITE")]
+        [DataRow("PumaFile.Text as T", "T", "READ_WRITE_NEW")]
+        public void NormalImport_ResolvesTextAndOpenModes(string import, string name, string mode)
+        {
+            var source = $"use\n    {import}\nfunctions\n    OpenFile(path str) bool\n        file = {name}(path, {name}.OpenMode.{mode})\n        return file.IsOpen()\n";
+            var ast = new Parser().Parse(new Lexer().Tokenize(source));
+            var symbols = new PumaImportResolver().Resolve(ast, Path.Combine(Path.GetTempPath(), "main.puma"));
+            var result = new Codegen().GenerateResult(ast, symbols);
+            var expected = $"#include <PumaType/String.hpp>\n#include <PumaFile/Text.hpp>\n\n// functions\nbool OpenFile(PumaType::String path)\n{{\n    auto file = PumaFile::Text(path, PumaFile::Text::OpenMode::{mode});\n    return file.IsOpen();\n}}";
+            Assert.AreEqual(expected, Normalize(result.SourceCode));
+            CollectionAssert.AreEqual(new[] { "PumaFile", "PumaType" }, result.RequiredRuntimeLibraries.ToArray());
         }
 
         private static CodeGenerationResult Generate(string source)

@@ -1,3 +1,20 @@
+// LLVM Compiler for the Puma programming language
+//   as defined in the document "The Puma Programming Language Specification"
+//   available at https://github.com/ThePumaProgrammingLanguage
+//
+// Copyright © 2024-2026 by Darryl Anthony Burchfield
+//
+//   Licensed under the Apache License, Version 2.0 (the "License") WITH LLVM-exception;
+//   you may not use this file except in compliance with the License.
+//   You may obtain a copy of the License at
+//       http://www.apache.org/licenses/LICENSE-2.0
+//
+//   Unless required by applicable law or agreed to in writing, software
+//   distributed under the License is distributed on an "AS IS" BASIS,
+//   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+//   See the License for the specific language governing permissions and
+//   limitations under the License.
+
 using System.Diagnostics;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Puma;
@@ -17,15 +34,17 @@ namespace test
         [DataRow("'\\r'", "\\x0D")]
         [DataRow("'\\t'", "\\x09")]
         [DataRow("'\\v'", "\\x0B")]
-        [DataRow("'\\\\'", "\\x5C")]
+        [DataRow("5C hex char", "\\x5C")]
         [DataRow("'\\\''", "\\x27")]
         [DataRow("'\"'", "\\x22")]
         [DataRow("'\\\"'", "\\x22")]
-        [DataRow("'\\x41'", "\\x41")]
-        [DataRow("'\\xE9'", "\\xC3\\xA9")]
+        [DataRow("41 hex char", "\\x41")]
+        [DataRow("0E9 hex char", "\\xC3\\xA9")]
         [DataRow("'é'", "\\xC3\\xA9")]
-        [DataRow("'\\u20AC'", "\\xE2\\x82\\xAC")]
-        [DataRow("'\\U0001F600'", "\\xF0\\x9F\\x98\\x80")]
+        [DataRow("000020AC hex char", "\\xE2\\x82\\xAC")]
+        [DataRow("0001F600 hex char", "\\xF0\\x9F\\x98\\x80")]
+        [DataRow("20AC hex char", "\\xE2\\x82\\xAC")]
+        [DataRow("1F600 hex char", "\\xF0\\x9F\\x98\\x80")]
         public void CharacterExpressions_EmitExactUtf8AndExecuteAgainstRuntime(string literal, string bytes)
         {
             var source = $"properties\n    value = {literal}\n\nfunctions\n    Echo(c char = {literal}) char\n        return c\n    Literal() char\n        return {literal}\n    Apply()\n        value = Echo(Literal())\n    Default()\n        value = Echo()\n";
@@ -36,15 +55,36 @@ namespace test
             Assert.AreEqual(expected, generated.SourceCode.Replace("\r\n", "\n").Trim());
             CollectionAssert.AreEqual(new[] { "PumaType" }, generated.RequiredRuntimeLibraries.ToArray());
 
-            var nativeAssertions = $"\n#include <cstring>\nint main()\n{{\n    const char expected[] = \"{bytes}\";\n    if (value.GetCharSize() != sizeof(expected) - 1 || std::memcmp(value.ToUTF8(), expected, sizeof(expected) - 1) != 0) return 1;\n    Apply();\n    if (std::memcmp(value.ToUTF8(), expected, sizeof(expected) - 1) != 0) return 2;\n    Default();\n    if (std::memcmp(value.ToUTF8(), expected, sizeof(expected) - 1) != 0) return 3;\n    return 0;\n}}\n";
+            var nativeAssertions = $"\n#include <cstring>\nint main()\n{{\n    const char expected[] = \"{bytes}\";\n    if (value.Size() != sizeof(expected) - 1 || std::memcmp(value.ToUTF8(), expected, sizeof(expected) - 1) != 0) return 1;\n    Apply();\n    if (std::memcmp(value.ToUTF8(), expected, sizeof(expected) - 1) != 0) return 2;\n    Default();\n    if (std::memcmp(value.ToUTF8(), expected, sizeof(expected) - 1) != 0) return 3;\n    return 0;\n}}\n";
             CompileAndRun(generated.SourceCode + nativeAssertions);
+        }
+
+        [DataTestMethod]
+        [DataRow("0D800 hex char")]
+        [DataRow("110000 hex char")]
+        [DataRow("0FFFFFFFFFFFFFFFF hex char")]
+        public void HexCharacter_InvalidCodePoint_ReportsError(string literal)
+        {
+            var tokens = new Lexer().Tokenize($"start\n    value = {literal}\n");
+            var error = Assert.ThrowsException<InvalidOperationException>(() => new Parser().Parse(tokens));
+            StringAssert.Contains(error.Message, "Invalid hexadecimal character literal");
+        }
+
+        [TestMethod]
+        public void RadixNumbers_EmitAndExecuteWithExpectedValues()
+        {
+            const string source = "properties\n    hexValue = 0FFFF hex\n    octValue = 077 oct\n";
+            const string expected = "#include <cstdint>\n\n// properties\nauto hexValue = (int64_t)0x0FFFF;\nauto octValue = (int64_t)0077;";
+            var generated = new Codegen().Generate(new Parser().Parse(new Lexer().Tokenize(source)));
+            Assert.AreEqual(expected, generated.Replace("\r\n", "\n").Trim());
+            CompileAndRun(generated + "\nint main() { return hexValue == 65535 && octValue == 63 ? 0 : 1; }\n");
         }
 
         [TestMethod]
         public void CharacterAstReplacement_UpdatesUtf8OutputAndSupportsCodegenReuse()
         {
             const string source = "start\n    value = 'A'\n";
-            const string replacementSource = "start\n    value = '\\u20AC'\n";
+            const string replacementSource = "start\n    value = 20AC hex char\n";
             const string expected = "#include <PumaType/Character.hpp>\n\n// start\nint main()\n{\n    auto value = PumaType::Character(reinterpret_cast<const uint8_t*>(\"\\xE2\\x82\\xAC\"));\n\n    return 0;\n}";
             var parser = new Parser();
             var ast = parser.Parse(new Lexer().Tokenize(source));

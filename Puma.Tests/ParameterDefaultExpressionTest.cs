@@ -1,3 +1,20 @@
+// LLVM Compiler for the Puma programming language
+//   as defined in the document "The Puma Programming Language Specification"
+//   available at https://github.com/ThePumaProgrammingLanguage
+//
+// Copyright © 2024-2026 by Darryl Anthony Burchfield
+//
+//   Licensed under the Apache License, Version 2.0 (the "License") WITH LLVM-exception;
+//   you may not use this file except in compliance with the License.
+//   You may obtain a copy of the License at
+//       http://www.apache.org/licenses/LICENSE-2.0
+//
+//   Unless required by applicable law or agreed to in writing, software
+//   distributed under the License is distributed on an "AS IS" BASIS,
+//   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+//   See the License for the specific language governing permissions and
+//   limitations under the License.
+
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Puma;
 
@@ -13,7 +30,7 @@ namespace test
         [DataRow("double", "0xFE uint8", "(uint8_t)0xFE", "#include <cstdint>\n\n")]
         [DataRow("double", "(1) int16", "(int16_t) 1", "#include <cstdint>\n\n")]
         [DataRow("double", "1 uint8 + 2 int16", "((uint8_t)1 + (int16_t)2)", "#include <cstdint>\n\n")]
-        [DataRow("PumaType::String", "\"hello\"", "PumaType::String(\"hello\", sizeof(\"hello\") - 1)", "#include <PumaType/String.hpp>\n\n")]
+        [DataRow("PumaType::String", "\"hello\"", "PumaType::String(\"hello\", (size_t)(sizeof(\"hello\") - 1))", "#include <PumaType/String.hpp>\n\n")]
         [DataRow("PumaType::Character", "'x'", "PumaType::Character(reinterpret_cast<const uint8_t*>(\"\\x78\"))", "#include <PumaType/Character.hpp>\n\n")]
         [DataRow("bool_t", "true", "true", "#include <stdbool>\n\n")]
         public void DefaultExpression_EmitsStructuredValueAndDependencies(string type, string expression, string argument, string headers)

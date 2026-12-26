@@ -15,6 +15,9 @@
 //   See the License for the specific language governing permissions and
 //   limitations under the License.
 
+using System.Globalization;
+using System.Text;
+using System.Text.RegularExpressions;
 using static Puma.Lexer;
 
 namespace Puma
@@ -117,9 +120,11 @@ namespace Puma
         private int _currentIndentLevel;
         private int? _enumSectionIndent;
         private string? _currentEnumName;
+        private SourceSpan? _currentEnumSpan;
         private List<EnumMemberInfo> _currentEnumMemberDeclarations = new();
         private int? _recordSectionIndent;
         private string? _currentRecordName;
+        private SourceSpan? _currentRecordSpan;
         private int? _currentRecordPackSize;
         private List<RecordMemberInfo> _currentRecordMemberDeclarations = new();
         private int? _propertiesSectionIndent;
@@ -583,6 +588,7 @@ namespace Puma
                         ? _pendingLeadingBlankLines
                         : Math.Max(0, _pendingLeadingBlankLines - 1);
                     _currentSectionNode = Node.CreateSection(next, leadingBlankLines);
+                    _currentSectionNode.SourceSpan = GetTokenSpan(t, t);
                     _pendingLeadingBlankLines = 0;
                     ast.Add(_currentSectionNode);
                     return true;
@@ -787,7 +793,9 @@ namespace Puma
 
             if (isDelegate)
             {
-                ast.Add(Node.CreateDelegateDeclaration(name, parameterList));
+                var declaration = Node.CreateDelegateDeclaration(name, parameterList);
+                declaration.SourceSpan = GetTokenSpan(tokens[0], tokens[^1]);
+                ast.Add(declaration);
                 _currentFunctionNode = null;
                 _currentFunctionBody.Clear();
                 _currentFunctionIsDelegate = true;
@@ -795,6 +803,7 @@ namespace Puma
             }
 
             _currentFunctionNode = Node.CreateFunctionDeclaration(name, returnType, Array.Empty<Node>(), parameterList, functionModifiers);
+            _currentFunctionNode.SourceSpan = GetTokenSpan(tokens[0], tokens[^1]);
             _currentFunctionBody = new List<Node>();
             _currentFunctionIsDelegate = false;
 
@@ -867,6 +876,7 @@ namespace Puma
             CurrentSection = Section.Start;
             _currentFileKind = FileDeclarationKind.Module;
             _currentSectionNode = Node.CreateSection(Section.Start);
+            _currentSectionNode.SourceSpan = token is { } first ? GetTokenSpan(first, first) : null;
             ast.Add(_currentSectionNode);
             ParseStart(token);
         }
@@ -1000,6 +1010,7 @@ namespace Puma
                 if (!string.IsNullOrWhiteSpace(name))
                 {
                     _currentEnumName = name;
+                    _currentEnumSpan = GetTokenSpan(headerTokens[0], headerTokens[^1]);
                     _currentEnumMemberDeclarations = new List<EnumMemberInfo>();
                 }
                 return;
@@ -1028,7 +1039,12 @@ namespace Puma
                     throw CreateParserException($"Enum member '{memberName}' is missing the initializer expression.", memberTokens[equalsIndex]);
                 }
 
-                _currentEnumMemberDeclarations.Add(new EnumMemberInfo { Name = memberName, ValueExpression = valueExpression });
+                _currentEnumMemberDeclarations.Add(new EnumMemberInfo
+                {
+                    Name = memberName,
+                    ValueExpression = valueExpression,
+                    SourceSpan = GetTokenSpan(memberTokens[0], memberTokens[^1])
+                });
                 return;
             }
 
@@ -1076,6 +1092,7 @@ namespace Puma
                 if (!string.IsNullOrWhiteSpace(name))
                 {
                     _currentRecordName = name;
+                    _currentRecordSpan = GetTokenSpan(headerTokens[0], headerTokens[^1]);
                     _currentRecordMemberDeclarations = new List<RecordMemberInfo>();
                     _currentRecordPackSize = null;
 
@@ -1127,7 +1144,8 @@ namespace Puma
                     _currentRecordMemberDeclarations.Add(new RecordMemberInfo
                     {
                         Name = memberName,
-                        ValueExpression = valueExpression
+                        ValueExpression = valueExpression,
+                        SourceSpan = GetTokenSpan(memberTokens[0], memberTokens[^1])
                     });
                 }
                 return;
@@ -1200,11 +1218,11 @@ namespace Puma
                 return;
             }
 
-            // Recognize built-in WriteLn in start section: WriteLn("...") [EOL]
+            // Recognize built-in WriteLn in start section.
             if (token is LexerTokens t && t.Category == TokenCategory.Identifier && t.TokenText == "WriteLn"
                 && ReferenceEquals(GetStatementTarget(ast), ast))
             {
-                ParseWriteLineCall();
+                ParseWriteLineCall(t);
                 return;
             }
 
@@ -1327,29 +1345,38 @@ namespace Puma
             }
         }
 
-        private void ParseWriteLineCall()
+        private void ParseWriteLineCall(LexerTokens firstToken)
         {
-            // Expect '(' StringLiteral ')'
+            // Expect '(' followed by a string literal or identifier and ')'.
             var open = GetNextToken(_tokens);
             if (open == null || open.Value.Category != TokenCategory.Delimiter || open.Value.TokenText != "(")
             {
                 throw new InvalidOperationException("Expected '(' after WriteLn.");
             }
 
-            var textTok = GetNextToken(_tokens);
-            if (textTok == null || textTok.Value.Category != TokenCategory.StringLiteral)
+            var argumentToken = GetNextToken(_tokens);
+            if (argumentToken == null
+                || argumentToken.Value.Category is not (TokenCategory.StringLiteral or TokenCategory.Identifier))
             {
                 throw new InvalidOperationException("Expected string literal in WriteLn(...)");
             }
-            var argument = ParseExpression(new List<LexerTokens> { textTok.Value })!;
-
+            var argumentTokens = new List<LexerTokens> { argumentToken.Value };
             var close = GetNextToken(_tokens);
+            if (argumentToken.Value.Category == TokenCategory.StringLiteral
+                && close is { TokenText: "str" or "vstr" })
+            {
+                argumentTokens.Add(close.Value);
+                close = GetNextToken(_tokens);
+            }
+            var argument = ParseExpression(argumentTokens)!;
             if (close == null || close.Value.Category != TokenCategory.Delimiter || close.Value.TokenText != ")")
             {
                 throw new InvalidOperationException("Expected ')' after WriteLn argument.");
             }
 
-            ast.Add(Node.CreateWriteLine(argument));
+            var statement = Node.CreateWriteLine(argument);
+            statement.SourceSpan = GetTokenSpan(firstToken, close.Value);
+            ast.Add(statement);
         }
 
         private static bool IsIgnorable(LexerTokens token)
@@ -1377,7 +1404,9 @@ namespace Puma
                 throw CreateParserException($"Missing {declarationKind} name.", firstToken);
             }
 
-            ast.Add(Node.CreateTypeDeclaration(declarationKind, name, null));
+            var declaration = Node.CreateTypeDeclaration(declarationKind, name, null);
+            declaration.SourceSpan = GetTokenSpan(tokens[0], tokens[^1]);
+            ast.Add(declaration);
         }
 
         private void ParseTypeDeclaration(LexerTokens firstToken, string declarationKind)
@@ -1447,7 +1476,9 @@ namespace Puma
                 }
             }
 
-            ast.Add(Node.CreateTypeDeclaration(declarationKind, name, baseType, traits));
+            var declaration = Node.CreateTypeDeclaration(declarationKind, name, baseType, traits);
+            declaration.SourceSpan = GetTokenSpan(tokens[0], tokens[^1]);
+            ast.Add(declaration);
         }
 
         private List<LexerTokens> ReadTokensUntilEol(LexerTokens firstToken)
@@ -1962,7 +1993,10 @@ namespace Puma
                     if (MatchDelimiter("["))
                     {
                         var indexExpr = ParseExpression();
-                        MatchDelimiter("]");
+                        if (!MatchDelimiter("]"))
+                        {
+                            throw CreateParserException("Expected ']' after index expression.", _tokens[_index - 1]);
+                        }
                         expr = new ExpressionNode { Kind = ExpressionKind.Index, Left = expr, Right = indexExpr };
                         continue;
                     }
@@ -1981,7 +2015,10 @@ namespace Puma
                                 }
                             } while (MatchPunctuation(","));
 
-                            MatchDelimiter(")");
+                            if (!MatchDelimiter(")"))
+                            {
+                                throw CreateParserException("Expected ')' after call arguments.", _tokens[_index - 1]);
+                            }
                         }
 
                         expr = call;
@@ -1999,7 +2036,10 @@ namespace Puma
                 if (MatchDelimiter("("))
                 {
                     var expr = ParseExpression();
-                    MatchDelimiter(")");
+                    if (!MatchDelimiter(")"))
+                    {
+                        throw CreateParserException("Expected ')' after expression.", _tokens[_index - 1]);
+                    }
                     return expr;
                 }
 
@@ -2014,6 +2054,20 @@ namespace Puma
                     token.StartColumn,
                     token.StartLine,
                     token.StartColumn + token.TokenText.Length);
+                if (token.Category == TokenCategory.Unknown && token.TokenText.StartsWith('"'))
+                {
+                    throw CreateParserException("Invalid or unterminated string literal.", token);
+                }
+                if (token.Category == TokenCategory.Unknown && token.TokenText.StartsWith('\''))
+                {
+                    throw CreateParserException("Invalid or unterminated character literal.", token);
+                }
+                if (token.Category == TokenCategory.StringLiteral)
+                {
+                    var verbatim = MatchKeyword("vstr");
+                    if (!verbatim) MatchKeyword("str");
+                    return ParseString(token, sourceSpan, verbatim);
+                }
                 if (token.Category is TokenCategory.Identifier or TokenCategory.Keyword)
                 {
                     return new ExpressionNode { Kind = ExpressionKind.Identifier, Value = token.TokenText, SourceSpan = sourceSpan };
@@ -2022,31 +2076,186 @@ namespace Puma
                 if (token.Category is TokenCategory.StringLiteral or TokenCategory.NumericLiteral or TokenCategory.CharLiteral)
                 {
                     string? declaredType = null;
-                    if (token.Category == TokenCategory.NumericLiteral
-                        && _index < _tokens.Count
-                        && (_tokens[_index].Category is TokenCategory.Identifier or TokenCategory.Keyword)
-                        && IsNumericTypeSuffix(_tokens[_index].TokenText))
+                    var value = token.TokenText;
+                    if (token.Category == TokenCategory.NumericLiteral)
                     {
-                        declaredType = _tokens[_index].TokenText;
-                        var suffix = _tokens[_index];
-                        sourceSpan = new SourceSpan(
-                            token.StartLine,
-                            token.StartColumn,
-                            suffix.StartLine,
-                            suffix.StartColumn + suffix.TokenText.Length);
-                        _index++;
+                        var radixIndex = _index;
+                        if (radixIndex + 1 < _tokens.Count
+                            && _tokens[radixIndex].Category == TokenCategory.Identifier
+                            && _tokens[radixIndex].StartLine == token.StartLine
+                            && _tokens[radixIndex].StartColumn == token.StartColumn + token.TokenText.Length)
+                        {
+                            radixIndex++;
+                        }
+
+                        if (radixIndex < _tokens.Count && _tokens[radixIndex].TokenText is "hex" or "oct" or "bin")
+                        {
+                            if (radixIndex != _index) value += _tokens[_index].TokenText;
+                            var radix = _tokens[radixIndex];
+                            var valid = radix.TokenText switch
+                            {
+                                "hex" => value.All(char.IsAsciiHexDigit),
+                                "oct" => value.All(c => c is >= '0' and <= '7'),
+                                _ => value.All(c => c is '0' or '1')
+                            };
+                            if (!valid) throw CreateParserException($"Invalid {radix.TokenText} literal '{value}'.", token);
+                            _index = radixIndex + 1;
+                            sourceSpan = new SourceSpan(token.StartLine, token.StartColumn, radix.StartLine, radix.StartColumn + radix.TokenText.Length);
+                            if (radix.TokenText == "hex" && _index < _tokens.Count && _tokens[_index].TokenText == "char")
+                            {
+                                if (!int.TryParse(value, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var codePoint)
+                                    || !Rune.IsValid(codePoint))
+                                {
+                                    throw CreateParserException($"Invalid hexadecimal character literal '{value}'.", token);
+                                }
+                                value = $"'\\U{codePoint:X8}'";
+                                var suffix = _tokens[_index++];
+                                sourceSpan = new SourceSpan(token.StartLine, token.StartColumn, suffix.StartLine, suffix.StartColumn + suffix.TokenText.Length);
+                            }
+                            else
+                            {
+                                value = radix.TokenText switch
+                                {
+                                    "hex" => "0x" + value,
+                                    "oct" => "0" + value,
+                                    _ => "0b" + value
+                                };
+                            }
+                        }
+
+                        if (_index < _tokens.Count
+                            && (_tokens[_index].Category is TokenCategory.Identifier or TokenCategory.Keyword)
+                            && IsNumericTypeSuffix(_tokens[_index].TokenText))
+                        {
+                            declaredType = _tokens[_index].TokenText;
+                            var suffix = _tokens[_index];
+                            sourceSpan = new SourceSpan(token.StartLine, token.StartColumn, suffix.StartLine, suffix.StartColumn + suffix.TokenText.Length);
+                            _index++;
+                        }
                     }
 
                     return new ExpressionNode
                     {
                         Kind = ExpressionKind.Literal,
-                        Value = token.TokenText,
+                        Value = value,
                         DeclaredType = declaredType,
                         SourceSpan = sourceSpan
                     };
                 }
 
                 return new ExpressionNode { Kind = ExpressionKind.Literal, Value = token.TokenText, SourceSpan = sourceSpan };
+            }
+
+            private static ExpressionNode ParseString(LexerTokens token, SourceSpan sourceSpan, bool verbatim)
+            {
+                var content = token.TokenText[1..^1];
+                if (verbatim)
+                {
+                    return new ExpressionNode
+                    {
+                        Kind = ExpressionKind.Literal,
+                        Value = "\"" + content.Replace("\\", "\\\\").Replace("\"", "\\\"")
+                            .Replace("\r", "\\r").Replace("\n", "\\n").Replace("\t", "\\t") + "\"",
+                        SourceSpan = sourceSpan
+                    };
+                }
+
+                var result = new ExpressionNode { Kind = ExpressionKind.InterpolatedString, SourceSpan = sourceSpan };
+                var text = new System.Text.StringBuilder();
+                for (var i = 0; i < content.Length; i++)
+                {
+                    var ch = content[i];
+                    if (ch == '\\')
+                    {
+                        text.Append(ch);
+                        if (++i < content.Length) text.Append(content[i]);
+                        continue;
+                    }
+                    if (ch is '{' or '}')
+                    {
+                        if (i + 1 < content.Length && content[i + 1] == ch)
+                        {
+                            text.Append(ch);
+                            i++;
+                            continue;
+                        }
+                        if (ch == '}') throw CreateParserException("Unmatched '}' in string interpolation.", token);
+
+                        result.Arguments.Add(new ExpressionNode { Kind = ExpressionKind.Literal, Value = "\"" + text + "\"" });
+                        text.Clear();
+                        var start = ++i;
+                        var depth = 1;
+                        var formatSeparator = -1;
+                        char quote = '\0';
+                        for (; i < content.Length; i++)
+                        {
+                            var current = content[i];
+                            if (quote != '\0')
+                            {
+                                if (current == '\\') i++;
+                                else if (current == quote) quote = '\0';
+                            }
+                            else if (current is '\'' or '"') quote = current;
+                            else if (current == '{') depth++;
+                            else if (current == '}' && --depth == 0) break;
+                            else if (current == ':' && depth == 1 && formatSeparator < 0) formatSeparator = i;
+                        }
+                        if (i == content.Length) throw CreateParserException("Unclosed string interpolation.", token);
+                        var expressionEnd = formatSeparator < 0 ? i : formatSeparator;
+                        var format = formatSeparator < 0 ? null : content[(formatSeparator + 1)..i];
+                        var expressionTokens = new Lexer().Tokenize(content[start..expressionEnd]).Where(t => !IsIgnorable(t)).ToList();
+                        foreach (var index in Enumerable.Range(0, expressionTokens.Count))
+                        {
+                            var embeddedToken = expressionTokens[index];
+                            embeddedToken.StartLine = token.StartLine;
+                            embeddedToken.StartColumn += token.StartColumn + start;
+                            expressionTokens[index] = embeddedToken;
+                        }
+                        try
+                        {
+                            if (format != null && !Regex.IsMatch(format, @"\A0?(?:[1-9][0-9]*)?(?:[bBdoxX]|(?:\.[0-9]+)?[aAeEfFgG])\z"))
+                                throw new InvalidOperationException("Invalid or unsupported numeric format specifier.");
+                            if (expressionTokens.Any(t => t.Category == TokenCategory.Unknown))
+                                throw new InvalidOperationException("Invalid expression.");
+                            var embedded = Parser.ParseExpression(expressionTokens);
+                            if (!IsCompleteInterpolationExpression(embedded))
+                                throw new InvalidOperationException("Expected a complete expression.");
+                            result.Arguments.Add(new ExpressionNode
+                            {
+                                Kind = ExpressionKind.StringConversion,
+                                Left = embedded,
+                                FormatSpecifier = format,
+                                SourceSpan = embedded!.SourceSpan
+                            });
+                        }
+                        catch (InvalidOperationException error)
+                        {
+                            throw CreateParserException($"Invalid string interpolation: {error.Message}", token);
+                        }
+                        continue;
+                    }
+                    text.Append(ch);
+                }
+                if (result.Arguments.Count == 0)
+                {
+                    return new ExpressionNode { Kind = ExpressionKind.Literal, Value = "\"" + text + "\"", SourceSpan = sourceSpan };
+                }
+                if (text.Length > 0) result.Arguments.Add(new ExpressionNode { Kind = ExpressionKind.Literal, Value = "\"" + text + "\"" });
+                return result;
+            }
+
+            private static bool IsCompleteInterpolationExpression(ExpressionNode? expression)
+            {
+                if (expression == null) return false;
+                if (expression.Kind == ExpressionKind.Literal
+                    && (string.IsNullOrEmpty(expression.Value) || !(char.IsDigit(expression.Value[0]) || expression.Value[0] is '\'' or '"'))) return false;
+                if (expression.Kind is ExpressionKind.Binary or ExpressionKind.Index or ExpressionKind.Conditional
+                    && (expression.Left == null || expression.Right == null)) return false;
+                if (expression.Kind is ExpressionKind.Unary or ExpressionKind.Cast or ExpressionKind.Call or ExpressionKind.MemberAccess
+                    && expression.Left == null) return false;
+                return (expression.Left == null || IsCompleteInterpolationExpression(expression.Left))
+                    && (expression.Right == null || IsCompleteInterpolationExpression(expression.Right))
+                    && expression.Arguments.All(IsCompleteInterpolationExpression);
             }
 
             private bool MatchOperator(string op)
@@ -2122,7 +2331,9 @@ namespace Puma
                 return;
             }
 
-            ast.Add(Node.CreateEnumDeclaration(_currentEnumName, _currentEnumMemberDeclarations));
+            var declaration = Node.CreateEnumDeclaration(_currentEnumName, _currentEnumMemberDeclarations);
+            declaration.SourceSpan = _currentEnumSpan;
+            ast.Add(declaration);
             _currentEnumName = null;
             _currentEnumMemberDeclarations = new List<EnumMemberInfo>();
         }
@@ -2134,7 +2345,9 @@ namespace Puma
                 return;
             }
 
-            ast.Add(Node.CreateRecordDeclaration(_currentRecordName, _currentRecordPackSize, _currentRecordMemberDeclarations));
+            var declaration = Node.CreateRecordDeclaration(_currentRecordName, _currentRecordPackSize, _currentRecordMemberDeclarations);
+            declaration.SourceSpan = _currentRecordSpan;
+            ast.Add(declaration);
             _currentRecordName = null;
             _currentRecordPackSize = null;
             _currentRecordMemberDeclarations = new List<RecordMemberInfo>();
@@ -2176,6 +2389,7 @@ namespace Puma
                 if (!string.IsNullOrWhiteSpace(name))
                 {
                     var node = Node.CreatePropertyDeclaration(name, ParseExpression(coreValueTokens), modifiers);
+                    node.SourceSpan = GetTokenSpan(tokens[0], tokens[^1]);
                     ast.Add(node);
                     if (modifiers.Contains("optional"))
                     {
@@ -2326,7 +2540,6 @@ namespace Puma
 
         private void ParseStatement(LexerTokens firstToken, List<Node> target)
         {
-            var startCount = target.Count;
             var tokens = ReadTokensUntilEol(firstToken);
             while (tokens.Count > 0
                 && (tokens[^1].Category == TokenCategory.Punctuation
@@ -2341,6 +2554,19 @@ namespace Puma
                 return;
             }
 
+            var startCount = target.Count;
+            ParseStatementTokens(tokens, target, startCount);
+            for (var i = startCount; i < target.Count; i++)
+            {
+                target[i].SourceSpan ??= GetTokenSpan(tokens[0], tokens[^1]);
+            }
+        }
+
+        private static SourceSpan GetTokenSpan(LexerTokens first, LexerTokens last) =>
+            new(first.StartLine, first.StartColumn, last.StartLine, last.StartColumn + last.TokenText.Length);
+
+        private void ParseStatementTokens(List<LexerTokens> tokens, List<Node> target, int startCount)
+        {
             if (TryParseMatchStatement(tokens, target))
             {
                 SetPendingBlockTarget(target, startCount);

@@ -106,7 +106,7 @@ namespace Puma
             "return", "yield", "public", "private", "override", "delegate", "const", "readonly",
             "readwrite", "int128", "int64", "int32", "int16", "int8", "int", "uint128", "uint64", "uint32",
             "uint16", "uint8", "uint", "flt128", "flt64", "flt32", "flt", "fix128", "fix64", "fix32", "fix",
-            "char", "str", "fstr", "vstr", "bool", "true", "false", "hex", "oct", "bin", "implicit", "explicit",
+            "char", "str", "vstr", "bool", "true", "false", "hex", "oct", "bin", "implicit", "explicit",
             "operator", "get", "set", "with", "self", "if", "else", "and", "or", "not", "for", "in", "while",
             "repeat", "forall", "break", "continue", "match", "when", "error", "catch", "own", "multithread",
             "multiprocess"
@@ -128,12 +128,8 @@ namespace Puma
             var currentTokenType = TokenCategory.Unknown;
             var currentToken = "";
             var atLineStart = true;
-            var escapeString = false;
             var escapeChar = false;
-            var invalidStringEscape = false;
             var invalidCharEscape = false;
-            var stringHexRemaining = 0;
-            var charHexRemaining = 0;
             var indentStack = new Stack<int>();
             indentStack.Push(0);
 
@@ -218,11 +214,11 @@ namespace Puma
 
 
                     case TokenCategory.StringLiteral:
-                        TokenizeStringLiteral(tokens, ref currentTokenType, ref currentToken, currentChar, ref escapeString, ref invalidStringEscape, ref stringHexRemaining);
+                        TokenizeStringLiteral(tokens, source, ref i, ref currentTokenType, ref currentToken);
                         break;
 
                     case TokenCategory.CharLiteral:
-                        TokentizeCharLiteral(tokens, ref currentTokenType, ref currentToken, currentChar, ref escapeChar, ref invalidCharEscape, ref charHexRemaining);
+                        TokentizeCharLiteral(tokens, ref currentTokenType, ref currentToken, currentChar, ref escapeChar, ref invalidCharEscape);
                         break;
 
                     case TokenCategory.NumericLiteral:
@@ -488,49 +484,25 @@ namespace Puma
 
         private static bool IsValidEscapeChar(char currentChar)
         {
-            return currentChar is '\\' or '\'' or '"' or '0' or 'a' or 'b' or 'f' or 'n' or 'r' or 't' or 'v'
-                or 'x' or 'u' or 'U';
+            return currentChar is '\'' or '"' or '0' or 'a' or 'b' or 'f' or 'n' or 'r' or 't' or 'v';
         }
 
-        private static void TokentizeCharLiteral(List<LexerTokens> tokens, ref TokenCategory currentTokenType, ref string currentToken, char currentChar, ref bool escapeChar, ref bool invalidCharEscape, ref int charHexRemaining)
+        private static void TokentizeCharLiteral(List<LexerTokens> tokens, ref TokenCategory currentTokenType, ref string currentToken, char currentChar, ref bool escapeChar, ref bool invalidCharEscape)
         {
-            if (charHexRemaining > 0)
-            {
-                currentToken += currentChar;
-                if (!char.IsAsciiHexDigit(currentChar))
-                {
-                    invalidCharEscape = true;
-                }
-                charHexRemaining--;
-                return;
-            }
-
-            if (charHexRemaining < 0)
-            {
-                if (char.IsAsciiHexDigit(currentChar))
-                {
-                    currentToken += currentChar;
-                    return;
-                }
-
-                charHexRemaining = 0;
-            }
-
             if (escapeChar)
             {
                 currentToken += currentChar;
-                if (currentChar is 'x' or 'u' or 'U')
-                {
-                    charHexRemaining = currentChar == 'x' ? -1 : currentChar == 'u' ? 4 : 8;
-                    escapeChar = false;
-                    return;
-                }
                 if (!IsValidEscapeChar(currentChar))
                 {
                     invalidCharEscape = true;
                 }
                 escapeChar = false;
                 return;
+            }
+
+            if (currentToken.EndsWith("\\0", StringComparison.Ordinal) && currentChar is >= '0' and <= '7')
+            {
+                invalidCharEscape = true;
             }
 
             if (currentChar == '\\')
@@ -558,70 +530,72 @@ namespace Puma
             }
         }
 
-        private static void TokenizeStringLiteral(List<LexerTokens> tokens, ref TokenCategory currentTokenType, ref string currentToken, char currentChar, ref bool escapeString, ref bool invalidStringEscape, ref int stringHexRemaining)
+        private static void TokenizeStringLiteral(List<LexerTokens> tokens, string source, ref int index, ref TokenCategory currentTokenType, ref string currentToken)
         {
-            if (stringHexRemaining > 0)
+            var start = index - 1;
+            var rawEnd = source.IndexOf('"', index);
+            var suffix = rawEnd + 1;
+            while (suffix < source.Length && source[suffix] is ' ' or '\t') suffix++;
+            var verbatim = rawEnd >= 0 && source.AsSpan(suffix).StartsWith("vstr", StringComparison.Ordinal)
+                && (suffix + 4 == source.Length || !IsIdentifierPartChar(source[suffix + 4]));
+            if (verbatim)
             {
-                currentToken += currentChar;
-                if (!char.IsAsciiHexDigit(currentChar))
-                {
-                    invalidStringEscape = true;
-                }
-                stringHexRemaining--;
-                return;
-            }
-
-            if (stringHexRemaining < 0)
-            {
-                if (char.IsAsciiHexDigit(currentChar))
-                {
-                    currentToken += currentChar;
-                    return;
-                }
-
-                stringHexRemaining = 0;
-            }
-
-            if (escapeString)
-            {
-                currentToken += currentChar;
-                if (currentChar is 'x' or 'u' or 'U')
-                {
-                    stringHexRemaining = currentChar == 'x' ? -1 : currentChar == 'u' ? 4 : 8;
-                    escapeString = false;
-                    return;
-                }
-                if (!IsValidEscapeChar(currentChar))
-                {
-                    invalidStringEscape = true;
-                }
-                escapeString = false;
-                return;
-            }
-
-            if (currentChar == '\\')
-            {
-                currentToken += currentChar;
-                escapeString = true;
-                return;
-            }
-
-            if (currentChar == '\"')
-            {
-                // found end of the string
-                currentToken += currentChar;
-                var category = invalidStringEscape ? TokenCategory.Unknown : currentTokenType;
-                tokens.Add(new LexerTokens() { TokenText = currentToken, Category = category });
-                currentToken = string.Empty;
-                currentTokenType = TokenCategory.Unknown;
-                escapeString = false;
-                invalidStringEscape = false;
+                index = rawEnd;
             }
             else
             {
-                // string continues
-                currentToken += currentChar;
+                var invalid = false;
+                var interpolationDepth = 0;
+                for (; index < source.Length; index++)
+                {
+                    var ch = source[index];
+                    if (ch is '\r' or '\n') break;
+                    if (ch == '\\')
+                    {
+                        index++;
+                        if (index >= source.Length || !IsValidEscapeChar(source[index]))
+                        {
+                            invalid = true;
+                            continue;
+                        }
+                        if (source[index] == '0' && index + 1 < source.Length && source[index + 1] is >= '0' and <= '7')
+                        {
+                            invalid = true;
+                        }
+                        continue;
+                    }
+                    if (ch == '{')
+                    {
+                        if (interpolationDepth == 0 && index + 1 < source.Length && source[index + 1] == '{') index++;
+                        else interpolationDepth++;
+                    }
+                    else if (ch == '}') interpolationDepth = Math.Max(0, interpolationDepth - 1);
+                    else if (interpolationDepth > 0 && ch is '"' or '\'')
+                    {
+                        var quotedEnd = index + 1;
+                        while (quotedEnd < source.Length && source[quotedEnd] is not ('\r' or '\n'))
+                        {
+                            if (source[quotedEnd] == '\\') quotedEnd += 2;
+                            else if (source[quotedEnd] == ch) break;
+                            else quotedEnd++;
+                        }
+                        if (quotedEnd < source.Length && source[quotedEnd] == ch)
+                        {
+                            index = quotedEnd;
+                            continue;
+                        }
+                        if (ch == '"') break;
+                    }
+                    else if (ch == '"') break;
+                }
+                if (invalid) currentTokenType = TokenCategory.Unknown;
             }
+            var closed = index < source.Length && source[index] == '"';
+            var end = closed ? index + 1 : Math.Min(index, source.Length);
+            tokens.Add(new LexerTokens { TokenText = source[start..end], Category = closed ? currentTokenType : TokenCategory.Unknown });
+            if (!closed) index--;
+            currentToken = string.Empty;
+            currentTokenType = TokenCategory.Unknown;
         }
 
         private void TokenizeComment(List<LexerTokens> tokens, ref TokenCategory currentTokenType, ref string currentToken, char currentChar)
@@ -929,7 +903,7 @@ namespace Puma
                     or "return" or "yield" or "public" or "private" or "override" or "delegate" or "const" or "readonly"
                     or "readwrite" or "int128" or "int64" or "int32" or "int16" or "int8" or "int" or "uint128" or "uint64" or "uint32"
                     or "uint16" or "uint8" or "uint" or "flt128" or "flt64" or "flt32" or "flt" or "fix128" or "fix64" or "fix32" or "fix"
-                    or "char" or "str" or "fstr" or "vstr" or "bool" or "true" or "false" or "hex" or "oct" or "bin" or "implicit" or "explicit"
+                    or "char" or "str" or "vstr" or "bool" or "true" or "false" or "hex" or "oct" or "bin" or "implicit" or "explicit"
                     or "operator" or "get" or "set" or "with" or "self" or "if" or "else" or "and" or "or" or "not" or "for" or "in" or "while"
                     or "repeat" or "forall" or "break" or "continue" or "match" or "when" or "error" or "catch" or "own" or "multithread"
                     or "multiprocess" => true,

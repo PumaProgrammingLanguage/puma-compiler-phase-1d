@@ -1,0 +1,6 @@
+module
+	CombatMath
+
+functions
+	AttackDamage(stage int const, baseDamage int = 18) int
+		return baseDamage + stage % 2

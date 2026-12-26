@@ -202,7 +202,7 @@ int main()
 // start
 int main()
 {
-    auto value = PumaType::String(""Hello"", sizeof(""Hello"") - 1);
+    auto value = PumaType::String(""Hello"", (size_t)(sizeof(""Hello"") - 1));
     return 0;
 }
 ";
@@ -258,13 +258,93 @@ int main()
             }
         }
 
+        [TestMethod]
+        public async Task CliCounter_GeneratedHeaderSupportsSeparateCppConsumer()
+        {
+            const string source = """
+                type
+                        Counter is value
+
+                functions
+                        Next(number int) int
+                                return number + 1
+                """;
+            const string consumer = """
+                #include "Counter.hpp"
+
+                int main()
+                {
+                    Counter counter;
+                    return counter.Next(41) == 42 ? 0 : 1;
+                }
+                """;
+            var directory = Directory.CreateTempSubdirectory("PumaCounterConsumer-");
+            try
+            {
+                var sourcePath = Path.Combine(directory.FullName, "Counter.puma");
+                File.WriteAllText(sourcePath, source);
+                File.WriteAllText(Path.Combine(directory.FullName, "consumer.cpp"), consumer);
+
+                var puma = CreatePumaProcess(sourcePath, "-c", "-o", "Counter.obj");
+                puma.WorkingDirectory = directory.FullName;
+                await AssertProcessSucceedsAsync(puma);
+
+                var clang = Environment.GetEnvironmentVariable("PUMA_CLANGXX");
+                if (string.IsNullOrWhiteSpace(clang))
+                {
+                    var installedClang = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "LLVM", "bin", "clang++.exe");
+                    clang = File.Exists(installedClang) ? installedClang : "clang++";
+                }
+
+                var compile = CreateProcess(clang, "-std=c++20", "--target=x86_64-pc-windows-msvc", "-fms-runtime-lib=dll",
+                    "-c", "consumer.cpp", "-o", "consumer.obj");
+                ConfigureX64LibraryPath(compile);
+                await AssertProcessSucceedsAsync(compile);
+
+                var link = CreateProcess(clang, "--target=x86_64-pc-windows-msvc", "-fms-runtime-lib=dll",
+                    "consumer.obj", "Counter.obj", "-o", "consumer.exe");
+                ConfigureX64LibraryPath(link);
+                await AssertProcessSucceedsAsync(link);
+                await AssertProcessSucceedsAsync(CreateProcess(Path.Combine(directory.FullName, "consumer.exe")));
+            }
+            finally
+            {
+                directory.Delete(recursive: true);
+            }
+
+            ProcessStartInfo CreateProcess(string fileName, params string[] arguments)
+            {
+                var startInfo = new ProcessStartInfo
+                {
+                    FileName = fileName,
+                    WorkingDirectory = directory.FullName,
+                    RedirectStandardError = true,
+                    RedirectStandardOutput = true,
+                    UseShellExecute = false
+                };
+                foreach (var argument in arguments) startInfo.ArgumentList.Add(argument);
+                return startInfo;
+            }
+
+            static async Task AssertProcessSucceedsAsync(ProcessStartInfo startInfo)
+            {
+                using var process = Process.Start(startInfo);
+                Assert.IsNotNull(process);
+                var output = process.StandardOutput.ReadToEndAsync();
+                var error = process.StandardError.ReadToEndAsync();
+                await process.WaitForExitAsync();
+                Assert.AreEqual(0, process.ExitCode,
+                    $"{startInfo.FileName} {string.Join(' ', startInfo.ArgumentList)}\n{await output}\n{await error}");
+            }
+        }
+
         [DataTestMethod]
         [DataRow(true)]
         [DataRow(false)]
         public void CliRuntimeLibraries_UseConfiguredStandardLibraryRoot(bool validRoot)
         {
             const string source = "start\n    WriteLn(\"Hello\")\n";
-            const string expected = "#include <PumaConsole/Console.hpp>\n\n// start\nint main()\n{\n    PumaConsole::WriteLn(\"Hello\");\n    return 0;\n}";
+            const string expected = "#include \"main.hpp\"\n\n#include <PumaConsole/Console.hpp>\n\n// start\nint main()\n{\n    PumaConsole::WriteLn(\"Hello\");\n    return 0;\n}";
             var runtime = Puma.Program.FindInstalledPumaRuntime();
             Assert.IsNotNull(runtime, "Set PUMA_STDLIB_ROOT to the installed standard-library root.");
             var directory = Path.Combine(Path.GetTempPath(), $"PumaRuntimeCliTests-{Guid.NewGuid():N}");
@@ -286,7 +366,7 @@ int main()
                 process.WaitForExit();
                 output.GetAwaiter().GetResult();
                 var standardError = error.GetAwaiter().GetResult();
-                Assert.AreEqual(expected, Normalize(File.ReadAllText(Path.ChangeExtension(sourcePath, ".cpp"))).Trim());
+                Assert.AreEqual(GeneratedCppExpectations.Disclaimer + expected, Normalize(GeneratedCppExpectations.WithoutLineDirectives(File.ReadAllText(Path.ChangeExtension(sourcePath, ".cpp")))).Trim());
                 if (validRoot)
                 {
                     Assert.AreEqual(0, process.ExitCode, standardError);
@@ -308,6 +388,63 @@ int main()
                     Assert.AreEqual("Puma build error: Unable to locate the installed Puma runtime. Set PUMA_STDLIB_ROOT to the directory containing include and lib\\x64\\Release, or install them beside the compiler executable.", standardError.Trim());
                     Assert.IsFalse(File.Exists(executablePath));
                 }
+            }
+            finally
+            {
+                Directory.Delete(directory, recursive: true);
+            }
+        }
+
+        [TestMethod]
+        public void CliStringVariable_CompilesAndRunsWithDefaultCppStandard()
+        {
+            const string source = "start\n    z = 5\n    s = \"The value of z is 5\"\n    WriteLn(s)\n";
+            const string expected =
+@"#include ""main.hpp""
+
+#include <cstdint>
+#include <PumaType/String.hpp>
+#include <PumaConsole/Console.hpp>
+
+// start
+int main()
+{
+    auto z = (int64_t)5;
+    auto s = PumaType::String(""The value of z is 5"", (size_t)(sizeof(""The value of z is 5"") - 1));
+    PumaConsole::WriteLn(s);
+    return 0;
+}";
+            var runtime = Puma.Program.FindInstalledPumaRuntime();
+            Assert.IsNotNull(runtime, "Set PUMA_STDLIB_ROOT to the installed standard-library root.");
+            var directory = Path.Combine(Path.GetTempPath(), $"PumaStringCliTests-{Guid.NewGuid():N}");
+            Directory.CreateDirectory(directory);
+            try
+            {
+                var sourcePath = Path.Combine(directory, "main.puma");
+                var executablePath = Path.Combine(directory, "main.exe");
+                File.WriteAllText(sourcePath, source);
+                var startInfo = CreatePumaProcess(sourcePath, "-o", executablePath);
+                startInfo.Environment["PUMA_STDLIB_ROOT"] = Path.GetDirectoryName(runtime.IncludeDirectory)!;
+                using var process = Process.Start(startInfo);
+                Assert.IsNotNull(process);
+                var output = process.StandardOutput.ReadToEndAsync();
+                var error = process.StandardError.ReadToEndAsync();
+                process.WaitForExit();
+                output.GetAwaiter().GetResult();
+                var standardError = error.GetAwaiter().GetResult();
+                Assert.AreEqual(GeneratedCppExpectations.Disclaimer + Normalize(expected).Trim(), Normalize(GeneratedCppExpectations.WithoutLineDirectives(File.ReadAllText(Path.ChangeExtension(sourcePath, ".cpp")))).Trim());
+                Assert.AreEqual(0, process.ExitCode, standardError);
+                using var executable = Process.Start(new ProcessStartInfo
+                {
+                    FileName = executablePath,
+                    RedirectStandardOutput = true,
+                    UseShellExecute = false
+                });
+                Assert.IsNotNull(executable);
+                var standardOutput = executable.StandardOutput.ReadToEnd();
+                executable.WaitForExit();
+                Assert.AreEqual(0, executable.ExitCode);
+                Assert.AreEqual("The value of z is 5" + Environment.NewLine, standardOutput);
             }
             finally
             {
@@ -464,24 +601,74 @@ int main()
             StringAssert.Contains(standardError, "Expected an output file name after -o or --output.");
         }
 
-        [TestMethod]
-        public void Cli_EmitC_WritesGeneratedSource()
+        [DataTestMethod]
+        [DataRow("sample program", "SAMPLE_PROGRAM")]
+        [DataRow("03-sample", "FILE_03_SAMPLE")]
+        public void Cli_EmitC_WritesGeneratedSourceAndHeaderWithoutInvokingClang(string fileName, string guardName)
         {
             var directory = Path.Combine(Path.GetTempPath(), $"PumaTests-{Guid.NewGuid():N}");
             Directory.CreateDirectory(directory);
 
             try
             {
-                var sourcePath = Path.Combine(directory, "sample.puma");
-                var generatedPath = Path.Combine(directory, "sample.cpp");
+                var sourcePath = Path.Combine(directory, $"{fileName}.puma");
+                var objectPath = Path.Combine(directory, "output.obj");
                 File.WriteAllText(sourcePath, "start\n    value = 42\n");
-                using var process = Process.Start(CreatePumaProcess("-emit-c", sourcePath));
+                var startInfo = CreatePumaProcess("-emit-c", sourcePath, "-c", "-o", objectPath);
+                startInfo.Environment["PUMA_CLANGXX"] = Path.Combine(directory, "missing-clang.exe");
+                using var process = Process.Start(startInfo);
                 Assert.IsNotNull(process);
+                var error = process.StandardError.ReadToEndAsync();
                 process.WaitForExit();
 
-                Assert.AreEqual(0, process.ExitCode);
-                Assert.IsTrue(File.Exists(generatedPath));
-                StringAssert.Contains(File.ReadAllText(generatedPath), "int main()");
+                Assert.AreEqual(0, process.ExitCode, error.GetAwaiter().GetResult());
+                var expected = $"#include \"{fileName}.hpp\"\n\n#include <cstdint>\n\n// start\nint main()\n{{\n    auto value = (int64_t)42;\n    return 0;\n}}";
+                var cpp = Normalize(File.ReadAllText(Path.ChangeExtension(sourcePath, ".cpp")));
+                Assert.AreEqual(GeneratedCppExpectations.Disclaimer + expected, GeneratedCppExpectations.WithoutLineDirectives(cpp).TrimEnd());
+                StringAssert.Contains(cpp, $"#line 1 \"{fileName}.puma\"\nint main()\n{{\n#line 2\n    auto value = (int64_t)42;");
+                StringAssert.Matches(Normalize(File.ReadAllText(Path.ChangeExtension(sourcePath, ".hpp"))),
+                    new System.Text.RegularExpressions.Regex($@"\A{System.Text.RegularExpressions.Regex.Escape(GeneratedCppExpectations.Disclaimer)}#ifndef ({guardName}_PUMA_[0-9A-F]{{8}})\n#define \1\n\n#endif // \1\n\z"));
+                Assert.IsFalse(File.Exists(objectPath));
+            }
+            finally
+            {
+                Directory.Delete(directory, recursive: true);
+            }
+        }
+
+        [TestMethod]
+        [DataRow("functions\n    Check()\n        Check()\n        MissingFunction()\n", ".cpp", 3, "    Check();", 4, "    MissingFunction();", "MissingFunction")]
+        [DataRow("functions\n    Fine()\n\n    Check() UnknownType\n        return 0\n", ".hpp", 2, "void Fine(void);", 4, "UnknownType Check(void);", "UnknownType")]
+        public void Cli_ClangDiagnostics_ReportOriginalPumaLocation(string source, string extension, int firstLine,
+            string firstCpp, int line, string expectedCpp, string invalidName)
+        {
+            var directory = Directory.CreateTempSubdirectory("PumaTests-").FullName;
+            try
+            {
+                var sourcePath = Path.Combine(directory, "diagnostic sample.puma");
+                var reportedFileName = Path.GetFileName(sourcePath);
+                File.WriteAllText(sourcePath, source);
+                var startInfo = CreatePumaProcess(sourcePath, "-c", "-o", Path.Combine(directory, "output.obj"));
+                ConfigureX64LibraryPath(startInfo);
+                using var process = Process.Start(startInfo);
+                Assert.IsNotNull(process);
+                var error = process.StandardError.ReadToEndAsync();
+                process.WaitForExit();
+
+                Assert.AreNotEqual(0, process.ExitCode);
+                var stderr = error.GetAwaiter().GetResult().Replace('\\', '/');
+                StringAssert.Matches(stderr, new System.Text.RegularExpressions.Regex(
+                    $@"{System.Text.RegularExpressions.Regex.Escape(reportedFileName)}:{line}:\d+: error: [^\r\n]*{invalidName}"));
+                var generated = Normalize(File.ReadAllText(Path.ChangeExtension(sourcePath, extension)));
+                var sourceDirective = $"#line 2 \"{Path.GetFileName(sourcePath)}\"";
+                var secondDirective = $"#line {line}";
+                var firstDirective = extension == ".cpp" ? $"#line {firstLine}" : sourceDirective;
+                var expectedDirectives = extension == ".cpp"
+                    ? new[] { sourceDirective, firstDirective, secondDirective }
+                    : new[] { firstDirective, secondDirective };
+                var directives = generated.Split('\n').Where(text => text.StartsWith("#line ", StringComparison.Ordinal)).ToArray();
+                CollectionAssert.AreEqual(expectedDirectives, directives);
+                StringAssert.Contains(generated, $"{firstDirective}\n{firstCpp}\n{secondDirective}\n{expectedCpp}\n");
             }
             finally
             {
@@ -507,12 +694,20 @@ int main()
                 Environment.SetEnvironmentVariable("PUMA_CLANGXX", compilerPath);
                 Environment.SetEnvironmentVariable("PUMA_CLANG_ARGUMENTS_FILE", capturePath);
 
-                using var process = Process.Start(CreatePumaProcess(sourcePath, "-DNAME=Puma Test"));
+                using var process = Process.Start(CreatePumaProcess(sourcePath, "-std=c++17", "-DNAME=Puma Test"));
                 Assert.IsNotNull(process);
                 process.WaitForExit();
 
                 Assert.AreEqual(0, process.ExitCode);
-                StringAssert.Contains(File.ReadAllText(capturePath), "\"-DNAME=Puma Test\"");
+                var arguments = File.ReadAllText(capturePath);
+                Assert.IsTrue(File.Exists(Path.ChangeExtension(sourcePath, ".hpp")));
+                StringAssert.Contains(arguments, Path.ChangeExtension(sourcePath, ".cpp"));
+                Assert.IsFalse(arguments.Contains(".hpp", StringComparison.OrdinalIgnoreCase), arguments);
+                StringAssert.Contains(arguments, "\"-DNAME=Puma Test\"");
+                StringAssert.Contains(arguments, "-std=c++20");
+                StringAssert.Contains(arguments, "-std=c++17");
+                Assert.IsTrue(arguments.IndexOf("-std=c++20", StringComparison.Ordinal)
+                    < arguments.IndexOf("-std=c++17", StringComparison.Ordinal));
             }
             finally
             {
@@ -562,23 +757,23 @@ void DoNothing(PumaType::Character c)
         }
 
         [TestMethod]
-        public void Lexer_CharacterEscapes_HexAndUnicode_AreTokenizedWithoutUnknown()
+        public void Lexer_CharacterHexLiterals_AreTokenizedWithoutUnknown()
         {
             const string src =
 @"start
-    a = '\x41'
-    b = '\u0041'
-    c = '\U00000041'
+    a = 41 hex char
+    b = 0041 hex char
+    c = 00000041 hex char
 ";
 
-            var lexer = new Puma.Lexer();
-            var tokens = lexer.Tokenize(src);
+            var tokens = new Puma.Lexer().Tokenize(src);
             var significantTokens = GetSignificantTokens(tokens);
 
             Assert.IsFalse(significantTokens.Any(t => t.Category == Puma.Lexer.TokenCategory.Unknown));
-            Assert.IsTrue(significantTokens.Any(t => t.TokenText == "'\\x41'" && t.Category == Puma.Lexer.TokenCategory.CharLiteral));
-            Assert.IsTrue(significantTokens.Any(t => t.TokenText == "'\\u0041'" && t.Category == Puma.Lexer.TokenCategory.CharLiteral));
-            Assert.IsTrue(significantTokens.Any(t => t.TokenText == "'\\U00000041'" && t.Category == Puma.Lexer.TokenCategory.CharLiteral));
+            CollectionAssert.AreEqual(new[] { "41", "0041", "00000041" }, significantTokens
+                .Where(t => t.Category == Puma.Lexer.TokenCategory.NumericLiteral).Select(t => t.TokenText).ToArray());
+            Assert.AreEqual(3, significantTokens.Count(t => t.TokenText == "hex"));
+            Assert.AreEqual(3, significantTokens.Count(t => t.TokenText == "char"));
         }
 
         [TestMethod]
@@ -877,7 +1072,7 @@ PumaType::Character Pick(PumaType::Character a, PumaType::Character b)
 // functions
 void Hello(void)
 {
-    auto s = PumaType::String(""Hello, World!"", sizeof(""Hello, World!"") - 1);
+    auto s = PumaType::String(""Hello, World!"", (size_t)(sizeof(""Hello, World!"") - 1));
     PrintLn(s);
 }
 
@@ -1478,7 +1673,7 @@ int main()
 {
     if (1 == 1)
     {
-        message = PumaType::String(""Hello"", sizeof(""Hello"") - 1);
+        message = PumaType::String(""Hello"", (size_t)(sizeof(""Hello"") - 1));
     }
     return 0;
 }

@@ -485,13 +485,223 @@ int64_t Increment(int64_t value)
 @"#include <cstdint>
 
 // functions
-int64_t Echo(int64_t value)
+int64_t Echo(const int64_t value)
 {
     return value;
 }
 ";
 
             Assert.AreEqual(Normalize(expected).Trim(), Normalize(generated).Trim());
+        }
+
+        [TestMethod]
+        public void Functions_ConstParameter_PairedOutput_QualifiesOnlyConstParameter()
+        {
+            const string src = """
+                functions
+                    Add(baseValue int const, increment int) int
+                        return baseValue + increment
+                """;
+            const string expectedHeader = """
+                #ifndef GUARD
+                #define GUARD
+
+                #include <cstdint>
+
+                int64_t Add(const int64_t baseValue, int64_t increment);
+
+                #endif // GUARD
+                """;
+            const string expectedSource = """
+                #include "FunctionsAndProperties.hpp"
+
+                // functions
+                int64_t Add(const int64_t baseValue, int64_t increment)
+                {
+                    return baseValue + increment;
+                }
+                """;
+
+            AssertPairedOutput(src, "FunctionsAndProperties.hpp", expectedHeader, expectedSource);
+        }
+
+        [TestMethod]
+        public void FunctionsAndProperties_ProvidedExample_EmitsExactPairedOutput()
+        {
+            const string src = """
+                properties
+                        visits = 0
+
+                start
+                        second = Add(Add(5, 3), 4)
+                        visit = RecordVisit()
+                        label = Label(second)
+                        WriteLn("nested call={second}, visits={visit}")
+                        WriteLn(label)
+                        Pause()
+
+                functions
+                        Add(baseValue int const, increment int) int
+                                return baseValue + increment
+
+                        Report(value int = 7)
+                                PumaConsole.WriteLn("default argument={value}")
+
+                        RecordVisit() int
+                                Report()
+                                visits += 1
+                                return visits
+
+                        Label(value int) str
+                                return "Value: {value}"
+                """;
+            const string expectedSource = """
+                #include "FunctionsAndProperties.hpp"
+
+                #include <string>
+                #include <PumaConsole/Console.hpp>
+
+                static int64_t visits = (int64_t)0;
+
+                // functions
+                int64_t Add(const int64_t baseValue, int64_t increment)
+                {
+                    return baseValue + increment;
+                }
+
+                void Report(int64_t value)
+                {
+                    PumaConsole::WriteLn((PumaType::String("default argument=", (size_t)(sizeof("default argument=") - 1)) + [](const auto& value) { const auto puma_tmp_str_0 = std::to_string(value); return PumaType::String(puma_tmp_str_0.c_str(), (size_t)puma_tmp_str_0.size()); }(value)));
+                }
+
+                int64_t RecordVisit(void)
+                {
+                    Report(7);
+                    visits += 1;
+                    return visits;
+                }
+
+                PumaType::String Label(int64_t value)
+                {
+                    return PumaType::String("Value: ", (size_t)(sizeof("Value: ") - 1)) + [](const auto& value) { const auto puma_tmp_str_0 = std::to_string(value); return PumaType::String(puma_tmp_str_0.c_str(), (size_t)puma_tmp_str_0.size()); }(value);
+                }
+
+                // start
+                int main()
+                {
+                    auto second = Add(Add(5, 3), 4);
+                    auto visit = RecordVisit();
+                    auto label = Label(second);
+                    PumaConsole::WriteLn((PumaType::String("nested call=", (size_t)(sizeof("nested call=") - 1)) + [](const auto& value) { if constexpr (requires { value.ToUTF8(); value.Size(); }) { return PumaType::String(value.ToUTF8(), (size_t)value.Size()); } else { const auto puma_tmp_str_0 = std::to_string(value); return PumaType::String(puma_tmp_str_0.data(), (size_t)puma_tmp_str_0.size()); } }(second) + PumaType::String(", visits=", (size_t)(sizeof(", visits=") - 1)) + [](const auto& value) { if constexpr (requires { value.ToUTF8(); value.Size(); }) { return PumaType::String(value.ToUTF8(), (size_t)value.Size()); } else { const auto puma_tmp_str_0 = std::to_string(value); return PumaType::String(puma_tmp_str_0.data(), (size_t)puma_tmp_str_0.size()); } }(visit)));
+                    PumaConsole::WriteLn(label);
+                    PumaConsole::Pause();
+
+                    return 0;
+                }
+                """;
+            const string expectedHeader = """
+                #ifndef GUARD
+                #define GUARD
+
+                #include <cstdint>
+                #include <PumaType/String.hpp>
+
+                int64_t Add(const int64_t baseValue, int64_t increment);
+                void Report(int64_t value = 7);
+                int64_t RecordVisit(void);
+                PumaType::String Label(int64_t value);
+
+                #endif // GUARD
+                """;
+
+            AssertPairedOutput(src, "FunctionsAndProperties.hpp", expectedHeader, expectedSource);
+        }
+
+        [TestMethod]
+        public void StringIteration_ProvidedExample_MatchesGeneratedPairedFiles()
+        {
+            var repositoryRoot = FindRepositoryRoot();
+            var exampleDirectory = Path.Combine(repositoryRoot, "ExampleCode");
+            var source = File.ReadAllText(Path.Combine(exampleDirectory, "StringIteration.puma"));
+            var expectedSource = Normalize(GeneratedCppExpectations.WithoutLineDirectives(
+                File.ReadAllText(Path.Combine(exampleDirectory, "StringIteration.cpp"))));
+            Assert.IsTrue(expectedSource.StartsWith(GeneratedCppExpectations.Disclaimer, StringComparison.Ordinal));
+            expectedSource = expectedSource[GeneratedCppExpectations.Disclaimer.Length..].TrimEnd();
+
+            const string expectedHeader = """
+                #ifndef GUARD
+                #define GUARD
+
+                #endif // GUARD
+                """;
+
+            AssertPairedOutput(source, "StringIteration.hpp", expectedHeader, expectedSource);
+        }
+
+        [TestMethod]
+        public void NumericExpressions_ProvidedExample_MatchesGeneratedPairedFiles()
+        {
+            var repositoryRoot = FindRepositoryRoot();
+            var sourcePath = Path.Combine(repositoryRoot, "ExampleCode", "NumericExpressions.puma");
+            var fixtures = Path.Combine(repositoryRoot, "Puma.Tests", "Fixtures");
+            var source = File.ReadAllText(sourcePath);
+            var expectedSource = File.ReadAllText(Path.Combine(fixtures, "NumericExpressions.cpp.txt")).TrimEnd();
+            expectedSource = System.Text.RegularExpressions.Regex.Replace(expectedSource, @"^\t", "    ",
+                System.Text.RegularExpressions.RegexOptions.Multiline);
+            var expectedHeader = File.ReadAllText(Path.Combine(fixtures, "NumericExpressions.hpp.txt")).TrimEnd();
+
+            AssertPairedOutput(source, "NumericExpressions.hpp", expectedHeader, expectedSource, sourcePath, mapSourceLines: true);
+        }
+
+        [TestMethod]
+        [DataRow("2A hex", "(int64_t)0x2A")]
+        [DataRow("0FF hex", "(int64_t)0x0FF")]
+        [DataRow("2A hex uint8", "(uint8_t)0x2A")]
+        [DataRow("1010 bin uint8", "(uint8_t)0b1010")]
+        [DataRow("77 oct uint16", "(uint16_t)077")]
+        public void RadixLiteral_EmitsEquivalentCpp(string literal, string expected)
+        {
+            var ast = new Puma.Parser().Parse(new Puma.Lexer().Tokenize($"start\n    value = {literal}\n"));
+            StringAssert.Contains(new Puma.Codegen().Generate(ast), $"auto value = {expected};");
+        }
+
+        [TestMethod]
+        [DataRow("102 bin")]
+        [DataRow("89 oct")]
+        [DataRow("2G hex")]
+        public void RadixLiteral_InvalidDigits_Throws(string literal)
+        {
+            var tokens = new Puma.Lexer().Tokenize($"start\n    value = {literal}\n");
+            var error = Assert.ThrowsException<InvalidOperationException>(() => new Puma.Parser().Parse(tokens));
+            StringAssert.Contains(error.Message, "Invalid");
+        }
+
+        [TestMethod]
+        public void Main_StatementBeforeDeclaration_PreservesSourceOrder()
+        {
+            const string source = "start\n    value = 2\n    value += 3\n    result = value\n";
+            var ast = new Puma.Parser().Parse(new Puma.Lexer().Tokenize(source));
+            var generated = new Puma.Codegen().Generate(ast);
+            var assignment = generated.IndexOf("value += 3;", StringComparison.Ordinal);
+            var declaration = generated.IndexOf("auto result = value;", StringComparison.Ordinal);
+            Assert.IsTrue(assignment >= 0 && declaration > assignment, generated);
+        }
+
+        private static string FindRepositoryRoot()
+        {
+            DirectoryInfo? directory = new(AppContext.BaseDirectory);
+            while (directory != null)
+            {
+                if (Directory.Exists(Path.Combine(directory.FullName, "ExampleCode"))
+                    && File.Exists(Path.Combine(directory.FullName, "Puma.Tests", "Puma.Tests.csproj")))
+                {
+                    return directory.FullName;
+                }
+
+                directory = directory.Parent;
+            }
+
+            throw new DirectoryNotFoundException("Could not locate the repository root for ExampleCode test fixtures.");
         }
 
         [TestMethod]
@@ -1341,8 +1551,9 @@ functions
             var generated = codegen.Generate(ast);
             var expected =
 @"#include <cstdint>
+#include <PumaType/Object.hpp>
 
-class DemoType : public object
+class DemoType : public PumaType::Object
 {
     // properties
     protected:
@@ -1350,7 +1561,7 @@ class DemoType : public object
 
     // functions
     public:
-    int64_t GetValue()
+    virtual int64_t GetValue()
     {
         return value;
     }
@@ -1395,8 +1606,9 @@ functions
             var generated = codegen.Generate(ast);
             var expected =
 @"#include <cstdint>
+#include <PumaType/Object.hpp>
 
-class DemoType : public object
+class DemoType : public PumaType::Object
 {
     // properties
     public:
@@ -1404,7 +1616,7 @@ class DemoType : public object
 
     // functions
     protected:
-    int64_t GetValue()
+    virtual int64_t GetValue()
     {
         return value;
     }
@@ -1681,6 +1893,274 @@ int main()
         }
 
         [TestMethod]
+        public void TypeCounter_ValueDefinition_EmitsExactCppOutput()
+        {
+            const string src =
+@"type
+        Counter is value
+
+functions
+        Next(number int) int
+                return number + 1
+";
+
+            const string expected =
+@"#include <cstdint>
+
+struct Counter
+{
+    // functions
+    int64_t Next(int64_t number)
+    {
+        return number + 1;
+    }
+};";
+
+            var ast = new Puma.Parser().Parse(new Puma.Lexer().Tokenize(src));
+            var generated = new Puma.Codegen().Generate(ast);
+
+            Assert.AreEqual(Normalize(expected), Normalize(generated).TrimEnd());
+
+            const string expectedHeader = """
+                #ifndef GUARD
+                #define GUARD
+
+                #include <cstdint>
+
+                struct Counter
+                {
+                    // functions
+                    int64_t Next(int64_t number);
+                };
+
+                #endif // GUARD
+                """;
+            const string expectedSource = """
+                #include "Counter.hpp"
+
+                int64_t Counter::Next(int64_t number)
+                {
+                    return number + 1;
+                }
+                """;
+
+            AssertPairedOutput(src, "Counter.hpp", expectedHeader, expectedSource);
+        }
+
+        [TestMethod]
+        public void TypeCounter_PairedOutput_SeparatesDefaultArgumentAndMethodBody()
+        {
+            const string src = """
+                type
+                    Counter is value
+
+                functions
+                    Next(number int = 0) int
+                        return number + 1
+                """;
+            const string expectedHeader = """
+                #ifndef GUARD
+                #define GUARD
+
+                #include <cstdint>
+
+                struct Counter
+                {
+                    // functions
+                    int64_t Next(int64_t number = 0);
+                };
+
+                #endif // GUARD
+                """;
+            const string expectedSource = """
+                #include "Counter.hpp"
+
+                int64_t Counter::Next(int64_t number)
+                {
+                    return number + 1;
+                }
+                """;
+
+            AssertPairedOutput(src, "Counter.hpp", expectedHeader, expectedSource);
+        }
+
+        [TestMethod]
+        public void TypeCounter_PairedOutput_SeparatesConstructorAndPreservesMemberAccess()
+        {
+            const string src = """
+                type
+                    Counter is value
+                properties
+                    count = 0
+                initialize(number int = 1)
+                    count = number
+                functions
+                    Get() int
+                        return count
+                """;
+            const string expectedHeader = """
+                #ifndef GUARD
+                #define GUARD
+
+                #include <cstdint>
+
+                struct Counter
+                {
+                    Counter(int64_t number = 1);
+                    // properties
+                    protected:
+                    int64_t count = (int64_t)0;
+
+                    // functions
+                    public:
+                    int64_t Get();
+                };
+
+                #endif // GUARD
+                """;
+            const string expectedSource = """
+                #include "Counter.hpp"
+
+                Counter::Counter(int64_t number)
+                {
+                    count = number;
+                }
+
+                int64_t Counter::Get()
+                {
+                    return count;
+                }
+                """;
+
+            AssertPairedOutput(src, "Counter.hpp", expectedHeader, expectedSource);
+        }
+
+        [TestMethod]
+        public void Start_PairedOutput_EmitsMainOnlyInSource()
+        {
+            const string src = """
+                start
+                    value = 5 int32
+                """;
+            const string expectedHeader = """
+                #ifndef GUARD
+                #define GUARD
+
+                #endif // GUARD
+                """;
+            const string expectedSource = """
+                #include "App.hpp"
+
+                #include <cstdint>
+
+                // start
+                int main()
+                {
+                    auto value = (int32_t)5;
+                    return 0;
+                }
+                """;
+
+            AssertPairedOutput(src, "App.hpp", expectedHeader, expectedSource);
+        }
+
+        [TestMethod]
+        public void ModuleInitialize_PairedOutput_EmitsNoMain()
+        {
+            const string src = """
+                module
+                    Example
+                initialize
+                    value = 5 int32
+                """;
+            const string expectedHeader = """
+                #ifndef GUARD
+                #define GUARD
+
+                namespace Example
+                {
+                    void initialize(void);
+                }
+
+                #endif // GUARD
+                """;
+            const string expectedSource = """
+                #include "Example.hpp"
+
+                #include <cstdint>
+
+                namespace Example
+                {
+                    // initialize
+                    void initialize(void)
+                    {
+                        auto value = (int32_t)5;
+                    }
+                }
+                """;
+
+            AssertPairedOutput(src, "Example.hpp", expectedHeader, expectedSource);
+        }
+
+        [TestMethod]
+        public void Imports_PairedOutput_UsesGeneratedPumaHeaderAndPreservesNativeExtension()
+        {
+            const string src = """
+                use
+                    library.puma
+                    native.h
+                functions
+                    Read() double
+                        return Count()
+                """;
+            const string expectedHeader = """
+                #ifndef GUARD
+                #define GUARD
+
+                #include "library.hpp"
+                #include "native.h"
+
+                double Read(void);
+
+                #endif // GUARD
+                """;
+            const string expectedSource = """
+                #include "Reader.hpp"
+
+                // functions
+                double Read(void)
+                {
+                    return Count();
+                }
+                """;
+
+            var directory = Directory.CreateTempSubdirectory("PumaPairedImports-");
+            try
+            {
+                File.WriteAllText(Path.Combine(directory.FullName, "library.puma"), "functions\n    Count() double\n        return 1.25\n");
+                AssertPairedOutput(src, "Reader.hpp", expectedHeader, expectedSource, Path.Combine(directory.FullName, "Reader.puma"));
+            }
+            finally
+            {
+                directory.Delete(recursive: true);
+            }
+        }
+
+        private static void AssertPairedOutput(string src, string headerFileName, string expectedHeader, string expectedSource, string? sourcePath = null, bool mapSourceLines = false)
+        {
+            var ast = new Puma.Parser().Parse(new Puma.Lexer().Tokenize(src));
+            var symbols = sourcePath == null ? null : new PumaImportResolver().Resolve(ast, sourcePath);
+            var generated = new Puma.Codegen().GenerateResult(ast, symbols, headerFileName, mapSourceLines ? sourcePath : null);
+            var header = Normalize(generated.HeaderCode);
+            var expectedName = Path.GetFileNameWithoutExtension(headerFileName).ToUpperInvariant();
+            var guard = System.Text.RegularExpressions.Regex.Match(header, $@"^#ifndef ({expectedName}_PUMA_[0-9A-F]{{8}})\n",
+                System.Text.RegularExpressions.RegexOptions.Multiline);
+            Assert.IsTrue(guard.Success, header);
+            Assert.AreEqual(GeneratedCppExpectations.Disclaimer + Normalize(expectedHeader).Replace("GUARD", guard.Groups[1].Value, StringComparison.Ordinal), header.TrimEnd());
+            Assert.AreEqual(GeneratedCppExpectations.Disclaimer + Normalize(expectedSource), Normalize(generated.SourceCode).TrimEnd());
+        }
+
+        [TestMethod]
         public void TypeShape_ObjectDefinition_LexerParserCodegen_AreConsistent()
         {
             const string src =
@@ -1701,8 +2181,9 @@ functions
 
             var expected =
 @"#include <cstdint>
+#include <PumaType/Object.hpp>
 
-class Shape : public object
+class Shape : public PumaType::Object
 {
     // properties
     protected:
@@ -1711,11 +2192,11 @@ class Shape : public object
 
     // functions
     public:
-    int64_t GetX()
+    virtual int64_t GetX()
     {
         return x;
     }
-    int64_t GetY()
+    virtual int64_t GetY()
     {
         return y;
     }
@@ -1750,7 +2231,7 @@ start
 ";
 
             var expected =
-@"#include ""PumaObjectSourceFile.h""
+@"#include ""PumaObjectSourceFile.hpp""
 
 auto a = new Shape();
 auto b = new Shape();
@@ -1797,7 +2278,7 @@ start
 ";
 
             var expected =
-@"#include ""PumaObjectSourceFile.h""
+@"#include ""PumaObjectSourceFile.hpp""
 
 auto a = new Shape();
 auto b = new Shape();
@@ -1869,7 +2350,7 @@ start
 ";
 
             var expected =
-@"#include ""PumaObjectSourceFile.h""
+@"#include ""PumaObjectSourceFile.hpp""
 
 auto b = new Shape();
 
@@ -1910,7 +2391,7 @@ start
 ";
 
             var expected =
-@"#include ""PumaObjectSourceFile.h""
+@"#include ""PumaObjectSourceFile.hpp""
 
 auto a = new Shape();
 
@@ -1951,7 +2432,7 @@ start
 ";
 
             var expected =
-@"#include ""PumaObjectSourceFile.h""
+@"#include ""PumaObjectSourceFile.hpp""
 
 auto b = new Shape();
 
@@ -1993,7 +2474,7 @@ functions
 ";
 
             var expected =
-@"#include ""PumaObjectSourceFile.h""
+@"#include ""PumaObjectSourceFile.hpp""
 
 // functions
 Shape MakeShape(void)
@@ -2035,7 +2516,7 @@ start
 ";
 
             var expected =
-@"#include ""PumaObjectSourceFile.h""
+@"#include ""PumaObjectSourceFile.hpp""
 
 // start
 int main()
@@ -2075,7 +2556,7 @@ start
 ";
 
             var expected =
-@"#include ""PumaObjectSourceFile.h""
+@"#include ""PumaObjectSourceFile.hpp""
 
 auto b = new Shape();
 
@@ -2243,8 +2724,8 @@ struct MyRecord [[gnu::packed]]
     auto a = false;
     auto b = true;
     auto c = false;
-    auto d = PumaType::String("""", sizeof("""") - 1);
-    auto e = PumaType::String("""", sizeof("""") - 1);
+    auto d = PumaType::String("""", (size_t)(sizeof("""") - 1));
+    auto e = PumaType::String("""", (size_t)(sizeof("""") - 1));
 };
 ";
 

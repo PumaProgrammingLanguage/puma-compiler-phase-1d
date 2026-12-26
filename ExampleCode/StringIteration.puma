@@ -1,0 +1,8 @@
+start
+	text = "A¢€😀"
+	count = 0
+	for character in text
+		PumaConsole.WriteLn(character)
+		count += 1
+	WriteLn("Code points: {count}")
+	Pause()

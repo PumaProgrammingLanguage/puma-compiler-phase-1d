@@ -1,0 +1,19 @@
+trait
+	GameDamageable
+
+properties
+	health = 100 int
+
+functions
+	TakeDamage(amount int) int
+		health = health - amount
+		if health < 0
+			health = 0
+		return health
+
+	Heal(amount int) int
+		health = health + amount
+		return health
+
+	IsAlive() bool
+		return health > 0

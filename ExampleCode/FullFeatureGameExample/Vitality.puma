@@ -1,0 +1,28 @@
+trait
+	Vitality
+
+properties
+	health = 100 int
+
+functions
+	SetHealth(value int) int
+		health = value
+		return health
+
+	TakeDamage(amount int) int
+		health -= amount
+		if health < 0
+			health = 0
+		return health
+
+	Heal(amount int) int
+		health += amount
+		if health > 100
+			health = 100
+		return health
+
+	Health() int
+		return health
+
+	IsAlive() bool
+		return health > 0

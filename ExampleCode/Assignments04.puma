@@ -1,0 +1,7 @@
+﻿start
+    x = 5
+    y = 10.0
+    z = x flt + y
+    s = "The value of x is {x}\nThe value of y is {y}\nThe value of z is {z}"
+    WriteLn(s)
+    Pause()
