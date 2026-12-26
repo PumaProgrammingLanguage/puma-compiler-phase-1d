@@ -60,6 +60,48 @@ namespace test
                     return count
             """;
 
+        private const string GameDamageableSource =
+            """
+            trait
+                GameDamageable
+
+            properties
+                health = 100 int
+
+            functions
+                TakeDamage(amount int) int
+                    health = health - amount
+                    if health < 0
+                        health = 0
+                    return health
+
+                Heal(amount int) int
+                    health = health + amount
+                    return health
+
+                IsAlive() bool
+                    return health > 0
+            """;
+
+        private const string GameEnemySource =
+            """
+            use
+                GameDamageable.puma
+
+            type
+                GameEnemy is object has GameDamageable
+
+            properties
+                attack = 15 int
+
+            functions
+                Attack() int
+                    return attack
+
+                HealthValue() int
+                    return health
+            """;
+
         [TestMethod]
         public void ValueAndObjectCounters_GenerateCompileAndRunWithSetCountAndNext()
         {
@@ -89,6 +131,40 @@ namespace test
                 ("TypeMethods.puma", mainSource));
 
             Assert.AreEqual("ValueCounter result=8\nObjectCounter result=8", output);
+        }
+
+        [TestMethod]
+        public void GameEnemy_InheritsDamageableTrait_PropertyAndFunctionBehavior()
+        {
+            const string mainSource =
+                """
+                use
+                    PumaConsole
+                    GameEnemy.puma
+
+                start
+                    enemy = GameEnemy()
+                    WriteLn("Attack={enemy.Attack()}")
+                    WriteLn("Damage={enemy.TakeDamage(15)}")
+                    WriteLn("Health={enemy.HealthValue()}")
+                    WriteLn("Heal={enemy.Heal(10)}")
+                    if enemy.IsAlive()
+                        WriteLn("Status=alive")
+                    enemy.TakeDamage(200)
+                    if enemy.IsAlive()
+                        WriteLn("Status=alive")
+                    else
+                        WriteLn("Status=defeated")
+                """;
+
+            var output = GenerateCompileAndRun(
+                ("GameDamageable.puma", GameDamageableSource),
+                ("GameEnemy.puma", GameEnemySource),
+                ("GameDamageableExample.puma", mainSource));
+
+            Assert.AreEqual(
+                "Attack=15\nDamage=85\nHealth=85\nHeal=95\nStatus=alive\nStatus=defeated",
+                output);
         }
 
         [TestMethod]

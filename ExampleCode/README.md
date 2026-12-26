@@ -23,7 +23,8 @@ ControlFlow.exe
 | `NativeRange` | Importing a bundled C++ header, calling a native function, `for`/`in`, indexing | Second element `5`; sum `16` |
 | `TypeMethods` | Importing Puma value and object types, constructing each, calling `SetCount` and `Next` | `ValueCounter result=8` and `ObjectCounter result=8` |
 | `ObjectInheritance` | Two-level object inheritance through Base → Middle → Leaf, inherited properties/functions, and an overridden function | `Object inheritance result=8` |
+| `GameDamageable` | A game trait with health behavior inherited by an enemy object | Prints attack, damage, healing, alive, and defeated status |
 
-`NativeRange` uses the bundled `NativeRangeData.h`. `TypeMethods.bat` emits `ValueCounter.hpp`/`ValueCounter.cpp` and `ObjectCounter.hpp`/`ObjectCounter.cpp`, then builds and links `TypeMethods.exe` against both. `ObjectInheritance.bat` emits all three object inheritance headers and implementation files, then builds `ObjectInheritance.exe`. These examples use the normal Puma build toolchain and require no additional packages.
+`NativeRange` uses the bundled `NativeRangeData.h`. `TypeMethods.bat` emits `ValueCounter.hpp`/`ValueCounter.cpp` and `ObjectCounter.hpp`/`ObjectCounter.cpp`, then builds and links `TypeMethods.exe` against both. `ObjectInheritance.bat` emits all three object inheritance headers and implementation files, then builds `ObjectInheritance.exe`. `GameDamageable.bat` emits the trait and enemy object headers and implementation files, then builds `GameDamageableExample.exe` against both. These examples use the normal Puma build toolchain and require no additional packages.
 
-This is a native alpha smoke-test collection, not a complete language conformance suite. Records, traits and object ownership, optional values, and the PumaFile API are not demonstrated here. Parser acceptance or generated C++ alone does not count as native coverage.
+This is a native alpha smoke-test collection, not a complete language conformance suite. Records, object ownership, optional values, and the PumaFile API are not demonstrated here. Parser acceptance or generated C++ alone does not count as native coverage.

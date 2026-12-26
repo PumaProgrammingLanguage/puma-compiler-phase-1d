@@ -1,0 +1,15 @@
+use
+	GameDamageable.puma
+
+type
+	GameEnemy is object has GameDamageable
+
+properties
+	attack = 15 int
+
+functions
+	Attack() int
+		return attack
+
+	HealthValue() int
+		return health
