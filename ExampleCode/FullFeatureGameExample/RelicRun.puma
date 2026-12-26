@@ -5,6 +5,7 @@ use
 	Hero.puma
 	Guardian.puma
 	Expedition.puma
+	CombatMath as Combat
 
 enums
 	Command
@@ -61,7 +62,7 @@ start
 		AnnounceGuardian(stage)
 		while guardian.IsAlive() and hero.IsAlive() and not quit
 			guardianPercent = (guardian.Health() flt / guardianMaximum) * 100.0
-			nextDamage = AttackDamage(stage) + (hero.GuardBonus() if charged else 0)
+			nextDamage = Combat.AttackDamage(stage) + (hero.GuardBonus() if charged else 0)
 			WriteLn("Your health={hero.Health()}, potions={hero.Potions()}, guardian health={guardian.Health()} ({guardianPercent:.1f}%)")
 			WriteLn("Your next attack deals {nextDamage} damage.")
 			WriteLn("Choose attack, guard, potion, map, journal, rules, or quit:")
@@ -74,7 +75,7 @@ start
 			action = true
 			match command
 				when Attack
-					damage = AttackDamage(stage)
+					damage = Combat.AttackDamage(stage)
 					if charged
 						damage += hero.GuardBonus()
 						charged = false
@@ -134,9 +135,6 @@ start
 	WriteLn("Guardian counterattacks survived or faced: {turns}.")
 
 functions
-	AttackDamage(stage int const, baseDamage int = 18) int
-		return baseDamage + stage % 2
-
 	AnnounceGuardian(stage int)
 		match stage
 			when 1
