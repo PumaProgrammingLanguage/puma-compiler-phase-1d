@@ -99,7 +99,11 @@ class RelicRunTests(unittest.TestCase):
         self.assertIn("ember witch", output)
         self.assertIn("moon dragon", output)
         self.assertEqual(3, output.count("Guardian defeated!"))
+        self.assertIn("Expedition score: 0 -> 100.", output)
+        self.assertIn("Expedition score: 100 -> 300.", output)
+        self.assertIn("Expedition score: 300 -> 600.", output)
         self.assertIn("VICTORY! The Moon Relic is yours. Score: 600.", output)
+        self.assertIn("The moon seal: ☽", output)
         self.assertIn("Its inscription shines:\n☾\n★\n☽\n", output.replace("\r\n", "\n"))
         self.assertIn("Guardian counterattacks survived or faced: 8.", output)
 

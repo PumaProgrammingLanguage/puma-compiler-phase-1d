@@ -20,8 +20,8 @@ enums
 
 records
 	BattleRules
-		guardDivisor = 3 int
-		guardianBaseHealth = 25 int
+		guardDivisor = 03 oct int
+		guardianBaseHealth = 19 hex int
 		guardianHealthPerStage = 15 int
 
 properties
@@ -34,6 +34,7 @@ start
 	hero = Hero()
 	guardian = Guardian()
 	expedition = Expedition()
+	beforeBattle = expedition
 	rules = BattleRules()
 	rewards = GuardianRewards()
 	possibleScore = 0
@@ -54,10 +55,12 @@ start
 	guardianPercent = 0.0
 	nextDamage = 0
 	inscription = "☾★☽"
+	moonSeal = 263D hex char
 	repeat
 		if stage > 3 or not hero.IsAlive() or quit
 			break
 		guardianMaximum = rules.guardianBaseHealth + stage * rules.guardianHealthPerStage
+		beforeBattle = expedition
 		guardian.Prepare(stage, guardianMaximum)
 		AnnounceGuardian(stage)
 		while guardian.IsAlive() and hero.IsAlive() and not quit
@@ -121,12 +124,14 @@ start
 			cleared |= 1 << (stage - 1)
 			expedition.AddScore(points)
 			WriteLn("Guardian defeated! You earn {points} points.")
+			WriteLn("Expedition score: {beforeBattle.Score()} -> {expedition.Score()}.")
 			stage += 1
 	if quit
 		WriteLn("You leave the ruins with {expedition.Score()} points.")
 	else
 		if hero.IsAlive()
 			WriteLn("VICTORY! The Moon Relic is yours. Score: {expedition.Score()}.")
+			WriteLn("The moon seal: {moonSeal}")
 			WriteLn("Its inscription shines:")
 			for rune in inscription
 				WriteLn(rune)
@@ -160,7 +165,7 @@ functions
 			WriteLn("[waiting] Moon dragon")
 
 	WriteJournal(stage int, health int, potions int, score int) bool
-		path = "RelicRunJournal.txt"
+		path = "RelicRunJournal.txt" vstr
 		journal = PumaFile.Text()
 		entry = "Stage={stage}, health={health}, potions={potions}, score={score}"
 		if not journal.Open(path, PumaFile.Text.OpenMode.WRITE)
