@@ -25,6 +25,7 @@ def play(*commands, cwd=None):
 class RelicRunTests(unittest.TestCase):
     def test_rules_invalid_and_unusable_potion_cost_no_turn(self):
         output = play("rules", "nonsense", "potion", "quit")
+        self.assertIn("RELIC RUN 0.3.0", output)
         self.assertIn("RULES: Defeat all three guardians", output)
         self.assertIn("Unknown command.", output)
         self.assertIn("You cannot use a potion now", output)

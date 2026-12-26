@@ -1,4 +1,4 @@
-# The Puma Programming Language Project
+# The Puma Programming Language Project 0.3.0
 
 The goal of this project is to write an LLVM compiler front-end for the Puma programming language. Puma is a new programming language that is safe, organized and maintainable. It is also readable, reliable and efficient.
 

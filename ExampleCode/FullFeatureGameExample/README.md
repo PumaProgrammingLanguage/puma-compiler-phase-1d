@@ -1,4 +1,4 @@
-# Relic Run
+# Relic Run 0.3.0
 
 A small, deterministic, turn-based console adventure written in Puma. Defeat the stone sentry, ember witch, and moon dragon to claim the Moon Relic!
 

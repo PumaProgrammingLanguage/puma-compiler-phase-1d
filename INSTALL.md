@@ -1,4 +1,4 @@
-# Installing the Puma Compiler
+# Installing the Puma Compiler 0.3.0
 
 ## Deployment model
 

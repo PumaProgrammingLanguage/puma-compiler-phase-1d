@@ -29,7 +29,7 @@ properties
 	turns = 0 int
 
 start
-	WriteLn("=== RELIC RUN: the three guardians ===")
+	WriteLn("=== RELIC RUN 0.3.0: the three guardians ===")
 	WriteLn("The Moon Relic awaits beyond three guardians.")
 	WriteLn("Enter rules at any prompt to learn how to play.")
 	hero = Hero()
