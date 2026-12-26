@@ -43,6 +43,10 @@ The game exercises sections, module imports and aliases, enums, records, propert
 
 The journal uses `PumaFile.Text.Open`, `WriteLn`, `ReadLn`, and `Close`; it requires a compiler built from the current source containing the `PumaFile.Text` import support. It appends to the journal only when requested and cannot restore a game. `ReadLn` does not distinguish an empty first line from a read failure, so the game reports both possibilities.
 
+### Coverage boundaries
+
+This game does not yet use every supported feature. For example, the separate `StringFormatting` and `NumericExpressions` examples exercise additional numeric format codes and operators not used here. Some constructs accepted by the parser also lack native support suitable for inclusion: the current `has` code-generation tests expect `null` and `typeof` expressions, while the `error` statement is emitted as a comment. See `Puma.Tests/ControlFlowExpressionTest.cs` and `Puma.Tests/CallExpressionTest.cs`. These tests establish generated text, not a working native implementation; do not infer language conformance from their parser acceptance.
+
 ## Automated playthroughs
 
 After building, run from this directory (Python 3 is needed only for these checks):
