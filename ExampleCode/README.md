@@ -9,6 +9,8 @@ ControlFlow.bat
 ControlFlow.exe
 ```
 
+Standard strings support interpolation and formatting with or without the explicit `str` suffix. The `fstr` suffix is not supported; `vstr` remains available for verbatim strings.
+
 | Example | Features exercised | Expected result or behavior |
 | --- | --- | --- |
 | `HelloWorld`, `HelloWorld02` | Implicit and explicit `start`, console calls, `use` | Greeting and interactive pause |

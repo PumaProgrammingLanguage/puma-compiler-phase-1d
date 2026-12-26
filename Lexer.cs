@@ -106,7 +106,7 @@ namespace Puma
             "return", "yield", "public", "private", "override", "delegate", "const", "readonly",
             "readwrite", "int128", "int64", "int32", "int16", "int8", "int", "uint128", "uint64", "uint32",
             "uint16", "uint8", "uint", "flt128", "flt64", "flt32", "flt", "fix128", "fix64", "fix32", "fix",
-            "char", "str", "fstr", "vstr", "bool", "true", "false", "hex", "oct", "bin", "implicit", "explicit",
+            "char", "str", "vstr", "bool", "true", "false", "hex", "oct", "bin", "implicit", "explicit",
             "operator", "get", "set", "with", "self", "if", "else", "and", "or", "not", "for", "in", "while",
             "repeat", "forall", "break", "continue", "match", "when", "error", "catch", "own", "multithread",
             "multiprocess"
@@ -940,7 +940,7 @@ namespace Puma
                     or "return" or "yield" or "public" or "private" or "override" or "delegate" or "const" or "readonly"
                     or "readwrite" or "int128" or "int64" or "int32" or "int16" or "int8" or "int" or "uint128" or "uint64" or "uint32"
                     or "uint16" or "uint8" or "uint" or "flt128" or "flt64" or "flt32" or "flt" or "fix128" or "fix64" or "fix32" or "fix"
-                    or "char" or "str" or "fstr" or "vstr" or "bool" or "true" or "false" or "hex" or "oct" or "bin" or "implicit" or "explicit"
+                    or "char" or "str" or "vstr" or "bool" or "true" or "false" or "hex" or "oct" or "bin" or "implicit" or "explicit"
                     or "operator" or "get" or "set" or "with" or "self" or "if" or "else" or "and" or "or" or "not" or "for" or "in" or "while"
                     or "repeat" or "forall" or "break" or "continue" or "match" or "when" or "error" or "catch" or "own" or "multithread"
                     or "multiprocess" => true,

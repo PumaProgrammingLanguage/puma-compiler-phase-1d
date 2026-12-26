@@ -43,6 +43,31 @@ namespace test
         }
 
         [TestMethod]
+        public void StandardStrings_ImplicitAndExplicitFormattingMatch()
+        {
+            const string implicitSource = "start\n    value = 5\n    result = \"value: {value:02d}\"\n";
+            const string explicitSource = "start\n    value = 5\n    result = \"value: {value:02d}\" str\n";
+            var implicitOutput = new Codegen().Generate(new Parser().Parse(new Lexer().Tokenize(implicitSource)));
+            var explicitOutput = new Codegen().Generate(new Parser().Parse(new Lexer().Tokenize(explicitSource)));
+
+            Assert.AreEqual(implicitOutput, explicitOutput);
+            StringAssert.Contains(implicitOutput, "std::format(\"{:02d}\"");
+        }
+
+        [TestMethod]
+        public void Fstr_IsAnIdentifier_NotAStringSuffix()
+        {
+            var tokens = new Lexer().Tokenize("start\n    fstr = 1\n");
+            Assert.AreEqual(Lexer.TokenCategory.Identifier, tokens.Single(token => token.TokenText == "fstr").Category);
+            var output = new Codegen().Generate(new Parser().Parse(tokens));
+            StringAssert.Contains(output, "auto fstr = (int64_t)1;");
+
+            var invalid = new Lexer().Tokenize("start\n    value = \"text\" fstr\n");
+            var error = Assert.ThrowsException<InvalidOperationException>(() => new Parser().Parse(invalid));
+            StringAssert.Contains(error.Message, "Unable to parse full expression");
+        }
+
+        [TestMethod]
         public void MultiplePlaceholders_EmitExactCppOutput()
         {
             const string source = "start\n    x = 5\n    s = \"{x} + {x} = ten\"\n";
