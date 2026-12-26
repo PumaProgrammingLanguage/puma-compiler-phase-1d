@@ -12,7 +12,23 @@ Build.bat
 RelicRun.exe
 ```
 
-`Build.bat` generates C++ and compiles the separate Puma files into one executable. It stops if any compilation fails. Generated files and the executable are ignored by Git.
+`Build.bat` generates C++ and compiles the separate Puma files into one executable. It stops if any compilation fails. Generated files and the executable are ignored by Git. Run it from a command prompt rather than double-clicking it so that any errors remain visible.
+
+### Troubleshooting an older compiler
+
+A normal compiler build does not update the installed `puma` executable. An older installation can fail on the game's `PumaFile.Text` journal code, even when its version number matches the current compiler. Run `where puma` to see which executable comes first on `PATH`.
+
+To build and use the compiler from this checkout without changing the installed compiler, run these commands from the repository root in an x64 Visual Studio developer command prompt:
+
+```cmd
+dotnet build Puma.csproj -c Debug
+set "PATH=%CD%\bin\Debug\net10.0\win-x64;%PATH%"
+where puma
+cd ExampleCode\FullFeatureGameExample
+Build.bat
+```
+
+The first result from `where puma` should be this checkout's `bin\Debug\net10.0\win-x64\Puma.exe`. The PATH change applies only to that command prompt. The compiler still needs `PUMA_STDLIB_ROOT`, the installed standard-library headers and libraries, and `clang++` as described above. Alternatively, publish the current compiler using [INSTALL.md](../../INSTALL.md) to update the installation. If the build fails, check the compiler errors above the final failure message; an executable left from an earlier build does not mean the latest build succeeded.
 
 ## How to play
 
