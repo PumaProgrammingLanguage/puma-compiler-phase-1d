@@ -2058,6 +2058,10 @@ namespace Puma
                 {
                     throw CreateParserException("Invalid or unterminated string literal.", token);
                 }
+                if (token.Category == TokenCategory.Unknown && token.TokenText.StartsWith('\''))
+                {
+                    throw CreateParserException("Invalid or unterminated character literal.", token);
+                }
                 if (token.Category == TokenCategory.StringLiteral)
                 {
                     var verbatim = MatchKeyword("vstr");

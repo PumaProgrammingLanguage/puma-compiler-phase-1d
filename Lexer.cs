@@ -130,7 +130,6 @@ namespace Puma
             var atLineStart = true;
             var escapeChar = false;
             var invalidCharEscape = false;
-            var charHexRemaining = 0;
             var indentStack = new Stack<int>();
             indentStack.Push(0);
 
@@ -219,7 +218,7 @@ namespace Puma
                         break;
 
                     case TokenCategory.CharLiteral:
-                        TokentizeCharLiteral(tokens, ref currentTokenType, ref currentToken, currentChar, ref escapeChar, ref invalidCharEscape, ref charHexRemaining);
+                        TokentizeCharLiteral(tokens, ref currentTokenType, ref currentToken, currentChar, ref escapeChar, ref invalidCharEscape);
                         break;
 
                     case TokenCategory.NumericLiteral:
@@ -485,49 +484,25 @@ namespace Puma
 
         private static bool IsValidEscapeChar(char currentChar)
         {
-            return currentChar is '\\' or '\'' or '"' or '0' or 'a' or 'b' or 'f' or 'n' or 'r' or 't' or 'v'
-                or 'x' or 'u' or 'U';
+            return currentChar is '\'' or '"' or '0' or 'a' or 'b' or 'f' or 'n' or 'r' or 't' or 'v';
         }
 
-        private static void TokentizeCharLiteral(List<LexerTokens> tokens, ref TokenCategory currentTokenType, ref string currentToken, char currentChar, ref bool escapeChar, ref bool invalidCharEscape, ref int charHexRemaining)
+        private static void TokentizeCharLiteral(List<LexerTokens> tokens, ref TokenCategory currentTokenType, ref string currentToken, char currentChar, ref bool escapeChar, ref bool invalidCharEscape)
         {
-            if (charHexRemaining > 0)
-            {
-                currentToken += currentChar;
-                if (!char.IsAsciiHexDigit(currentChar))
-                {
-                    invalidCharEscape = true;
-                }
-                charHexRemaining--;
-                return;
-            }
-
-            if (charHexRemaining < 0)
-            {
-                if (char.IsAsciiHexDigit(currentChar))
-                {
-                    currentToken += currentChar;
-                    return;
-                }
-
-                charHexRemaining = 0;
-            }
-
             if (escapeChar)
             {
                 currentToken += currentChar;
-                if (currentChar is 'x' or 'u' or 'U')
-                {
-                    charHexRemaining = currentChar == 'x' ? -1 : currentChar == 'u' ? 4 : 8;
-                    escapeChar = false;
-                    return;
-                }
                 if (!IsValidEscapeChar(currentChar))
                 {
                     invalidCharEscape = true;
                 }
                 escapeChar = false;
                 return;
+            }
+
+            if (currentToken.EndsWith("\\0", StringComparison.Ordinal) && currentChar is >= '0' and <= '7')
+            {
+                invalidCharEscape = true;
             }
 
             if (currentChar == '\\')
@@ -583,21 +558,9 @@ namespace Puma
                             invalid = true;
                             continue;
                         }
-                        var count = source[index] == 'u' ? 4 : source[index] == 'U' ? 8 : 0;
-                        if (source[index] == 'x')
+                        if (source[index] == '0' && index + 1 < source.Length && source[index + 1] is >= '0' and <= '7')
                         {
-                            var first = index + 1;
-                            while (index + 1 < source.Length && char.IsAsciiHexDigit(source[index + 1])) index++;
-                            invalid |= index < first;
-                        }
-                        for (var digit = 0; digit < count; digit++)
-                        {
-                            if (index + 1 >= source.Length || !char.IsAsciiHexDigit(source[index + 1]))
-                            {
-                                invalid = true;
-                                break;
-                            }
-                            index++;
+                            invalid = true;
                         }
                         continue;
                     }

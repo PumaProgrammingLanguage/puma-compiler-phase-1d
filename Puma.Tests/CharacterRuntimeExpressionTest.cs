@@ -34,16 +34,15 @@ namespace test
         [DataRow("'\\r'", "\\x0D")]
         [DataRow("'\\t'", "\\x09")]
         [DataRow("'\\v'", "\\x0B")]
-        [DataRow("'\\\\'", "\\x5C")]
+        [DataRow("5C hex char", "\\x5C")]
         [DataRow("'\\\''", "\\x27")]
         [DataRow("'\"'", "\\x22")]
         [DataRow("'\\\"'", "\\x22")]
-        [DataRow("'\\x41'", "\\x41")]
-        [DataRow("'\\xE9'", "\\xC3\\xA9")]
-        [DataRow("'é'", "\\xC3\\xA9")]
-        [DataRow("'\\u20AC'", "\\xE2\\x82\\xAC")]
-        [DataRow("'\\U0001F600'", "\\xF0\\x9F\\x98\\x80")]
         [DataRow("41 hex char", "\\x41")]
+        [DataRow("0E9 hex char", "\\xC3\\xA9")]
+        [DataRow("'é'", "\\xC3\\xA9")]
+        [DataRow("000020AC hex char", "\\xE2\\x82\\xAC")]
+        [DataRow("0001F600 hex char", "\\xF0\\x9F\\x98\\x80")]
         [DataRow("20AC hex char", "\\xE2\\x82\\xAC")]
         [DataRow("1F600 hex char", "\\xF0\\x9F\\x98\\x80")]
         public void CharacterExpressions_EmitExactUtf8AndExecuteAgainstRuntime(string literal, string bytes)
@@ -72,10 +71,20 @@ namespace test
         }
 
         [TestMethod]
+        public void RadixNumbers_EmitAndExecuteWithExpectedValues()
+        {
+            const string source = "properties\n    hexValue = 0FFFF hex\n    octValue = 077 oct\n";
+            const string expected = "#include <cstdint>\n\n// properties\nauto hexValue = (int64_t)0x0FFFF;\nauto octValue = (int64_t)0077;";
+            var generated = new Codegen().Generate(new Parser().Parse(new Lexer().Tokenize(source)));
+            Assert.AreEqual(expected, generated.Replace("\r\n", "\n").Trim());
+            CompileAndRun(generated + "\nint main() { return hexValue == 65535 && octValue == 63 ? 0 : 1; }\n");
+        }
+
+        [TestMethod]
         public void CharacterAstReplacement_UpdatesUtf8OutputAndSupportsCodegenReuse()
         {
             const string source = "start\n    value = 'A'\n";
-            const string replacementSource = "start\n    value = '\\u20AC'\n";
+            const string replacementSource = "start\n    value = 20AC hex char\n";
             const string expected = "#include <PumaType/Character.hpp>\n\n// start\nint main()\n{\n    auto value = PumaType::Character(reinterpret_cast<const uint8_t*>(\"\\xE2\\x82\\xAC\"));\n\n    return 0;\n}";
             var parser = new Parser();
             var ast = parser.Parse(new Lexer().Tokenize(source));

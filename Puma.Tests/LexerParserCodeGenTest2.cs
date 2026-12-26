@@ -757,23 +757,23 @@ void DoNothing(PumaType::Character c)
         }
 
         [TestMethod]
-        public void Lexer_CharacterEscapes_HexAndUnicode_AreTokenizedWithoutUnknown()
+        public void Lexer_CharacterHexLiterals_AreTokenizedWithoutUnknown()
         {
             const string src =
 @"start
-    a = '\x41'
-    b = '\u0041'
-    c = '\U00000041'
+    a = 41 hex char
+    b = 0041 hex char
+    c = 00000041 hex char
 ";
 
-            var lexer = new Puma.Lexer();
-            var tokens = lexer.Tokenize(src);
+            var tokens = new Puma.Lexer().Tokenize(src);
             var significantTokens = GetSignificantTokens(tokens);
 
             Assert.IsFalse(significantTokens.Any(t => t.Category == Puma.Lexer.TokenCategory.Unknown));
-            Assert.IsTrue(significantTokens.Any(t => t.TokenText == "'\\x41'" && t.Category == Puma.Lexer.TokenCategory.CharLiteral));
-            Assert.IsTrue(significantTokens.Any(t => t.TokenText == "'\\u0041'" && t.Category == Puma.Lexer.TokenCategory.CharLiteral));
-            Assert.IsTrue(significantTokens.Any(t => t.TokenText == "'\\U00000041'" && t.Category == Puma.Lexer.TokenCategory.CharLiteral));
+            CollectionAssert.AreEqual(new[] { "41", "0041", "00000041" }, significantTokens
+                .Where(t => t.Category == Puma.Lexer.TokenCategory.NumericLiteral).Select(t => t.TokenText).ToArray());
+            Assert.AreEqual(3, significantTokens.Count(t => t.TokenText == "hex"));
+            Assert.AreEqual(3, significantTokens.Count(t => t.TokenText == "char"));
         }
 
         [TestMethod]

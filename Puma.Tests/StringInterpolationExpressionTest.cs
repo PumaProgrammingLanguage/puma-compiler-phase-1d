@@ -31,7 +31,7 @@ namespace test
         [DataRow("\"c:\\directory\\file.ext {missing}\" vstr", "\"c:\\\\directory\\\\file.ext {missing}\"")]
         [DataRow("\"C:\\\" vstr", "\"C:\\\\\"")]
         [DataRow("\"\\n{missing}\\u20AC\" vstr", "\"\\\\n{missing}\\\\u20AC\"")]
-        [DataRow("\"line\\n\\t\\u20AC\"", "\"line\\n\\t\\u20AC\"")]
+        [DataRow("\"line\\n\\t€\"", "\"line\\n\\t€\"")]
         [DataRow("\"{{literal}}\"", "\"{literal}\"")]
         [DataRow("\"plain\" str", "\"plain\"")]
         public void StringModes_EmitExactCppOutput(string literal, string cppLiteral)
@@ -40,6 +40,16 @@ namespace test
             var expected = $"#include <PumaType/String.hpp>\n\n// start\nint main()\n{{\n    auto s = PumaType::String({cppLiteral}, (size_t)(sizeof({cppLiteral}) - 1));\n    return 0;\n}}";
             var ast = new Parser().Parse(new Lexer().Tokenize(source));
             Assert.AreEqual(expected, new Codegen().Generate(ast).Replace("\r\n", "\n").Trim());
+        }
+
+        [TestMethod]
+        public void VerbatimBackslashes_EmitAndExecute()
+        {
+            const string source = "properties\n    path = \"C:\\puma\\file\" vstr\n";
+            const string expected = "#include <PumaType/String.hpp>\n\n// properties\nauto path = PumaType::String(\"C:\\\\puma\\\\file\", (size_t)(sizeof(\"C:\\\\puma\\\\file\") - 1));";
+            var generated = new Codegen().Generate(new Parser().Parse(new Lexer().Tokenize(source)));
+            Assert.AreEqual(expected, generated.Replace("\r\n", "\n").Trim());
+            CompileAndRun(generated + "\n#include <cstring>\nint main() { const char expected[] = \"C:\\\\puma\\\\file\"; return path.Size() == sizeof(expected) - 1 && std::memcmp(path.ToUTF8(), expected, sizeof(expected) - 1) == 0 ? 0 : 1; }\n");
         }
 
         [TestMethod]

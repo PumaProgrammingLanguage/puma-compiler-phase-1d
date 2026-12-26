@@ -11,6 +11,8 @@ ControlFlow.exe
 
 Standard strings support interpolation and formatting with or without the explicit `str` suffix. The `fstr` suffix is not supported; `vstr` remains available for verbatim strings.
 
+Backslash escapes `\\`, `\u`, `\U`, `\x`, and octal escapes are not supported. Use `vstr` for literal backslashes, `20AC hex char` for a Unicode character, and digit-leading numeric literals such as `0FFFF hex` and `077 oct` for numbers. Numeric literals are expressions, not escapes inside strings.
+
 | Example | Features exercised | Expected result or behavior |
 | --- | --- | --- |
 | `HelloWorld`, `HelloWorld02` | Implicit and explicit `start`, console calls, `use` | Greeting and interactive pause |

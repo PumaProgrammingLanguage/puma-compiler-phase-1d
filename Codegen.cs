@@ -969,7 +969,7 @@ namespace Puma
             {
                 value = value[1] switch
                 {
-                    'x' or 'u' or 'U' => new Rune(Convert.ToInt32(value[2..], 16)).ToString(),
+                    'U' => new Rune(Convert.ToInt32(value[2..], 16)).ToString(),
                     '0' => "\0",
                     'a' => "\a",
                     'b' => "\b",
@@ -978,7 +978,6 @@ namespace Puma
                     'r' => "\r",
                     't' => "\t",
                     'v' => "\v",
-                    '\\' => "\\",
                     '\'' => "'",
                     '"' => "\"",
                     _ => throw new InvalidOperationException("Unsupported character literal escape.")
