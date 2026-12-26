@@ -1,5 +1,6 @@
 use
 	PumaConsole
+	PumaFile.Text
 	GameSupport.h
 	Hero.puma
 	Guardian.puma
@@ -14,6 +15,7 @@ enums
 		Rules
 		Quit
 		Map
+		Journal
 
 properties
 	turns = 0 int
@@ -53,7 +55,7 @@ start
 			nextDamage = AttackDamage(stage) + (hero.GuardBonus() if charged else 0)
 			WriteLn("Your health={hero.Health()}, potions={hero.Potions()}, guardian health={guardian.Health()} ({guardianPercent:.1f}%)")
 			WriteLn("Your next attack deals {nextDamage} damage.")
-			WriteLn("Choose attack, guard, potion, map, rules, or quit:")
+			WriteLn("Choose attack, guard, potion, map, journal, rules, or quit:")
 			command = ReadGameCommand()
 			if command < 0
 				WriteLn("Input closed. Your expedition ends here.")
@@ -84,6 +86,12 @@ start
 					action = false
 				when Map
 					ShowMap(cleared)
+					action = false
+				when Journal
+					if WriteJournal(stage, hero.Health(), hero.Potions(), expedition.Score())
+						WriteLn("Expedition journal updated: RelicRunJournal.txt")
+					else
+						WriteLn("Could not write RelicRunJournal.txt in the current directory.")
 					action = false
 				when Quit
 					quit = true
@@ -144,11 +152,24 @@ functions
 		else
 			WriteLn("[waiting] Moon dragon")
 
+	WriteJournal(stage int, health int, potions int, score int) bool
+		path = "RelicRunJournal.txt"
+		journal = PumaFile.Text()
+		entry = "Stage={stage}, health={health}, potions={potions}, score={score}"
+		if not journal.Open(path, PumaFile.Text.OpenMode.WRITE)
+			return false
+		if not journal.WriteLn(entry)
+			journal.Close()
+			return false
+		journal.Close()
+		return true
+
 	ShowRules()
 		WriteLn("RULES: Defeat all three guardians before your health reaches zero.")
 		WriteLn("Attack deals 18 or 19 damage. Guard reduces that turn's hit to one third.")
 		WriteLn("Guard also adds 8 to your next attack; guarding again does not stack.")
 		WriteLn("A potion restores 35 health, up to 100; you start with two.")
 		WriteLn("Attack, guard, and a used potion take a turn; a living guardian hits back.")
-		WriteLn("Map, rules, invalid commands, and unusable potions do not take a turn.")
-		WriteLn("Commands: attack/a/1, guard/g/2, potion/p/3, rules/r/4, quit/q/5, map/m/6.")
+		WriteLn("Map, journal, rules, invalid commands, and unusable potions do not take a turn.")
+		WriteLn("Journal appends your status to RelicRunJournal.txt in the current directory.")
+		WriteLn("Commands: attack/a/1, guard/g/2, potion/p/3, rules/r/4, quit/q/5, map/m/6, journal/j/7.")

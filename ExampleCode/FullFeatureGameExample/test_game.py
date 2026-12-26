@@ -1,6 +1,7 @@
 """Run after Build.bat to exercise Relic Run as a native executable."""
 
 import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -8,10 +9,11 @@ from pathlib import Path
 GAME = Path(__file__).with_name("RelicRun.exe")
 
 
-def play(*commands):
+def play(*commands, cwd=None):
     result = subprocess.run(
         [str(GAME)],
         input="".join(command + "\n" for command in commands).encode("utf-8"),
+        cwd=cwd,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         timeout=10,
@@ -66,6 +68,25 @@ class RelicRunTests(unittest.TestCase):
         self.assertIn("[cleared] Ember witch", maps[2])
         self.assertIn("[waiting] Moon dragon", maps[2])
         self.assertIn("Guardian counterattacks survived or faced: 5.", output)
+
+    def test_journal_appends_without_spending_a_turn(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = play("journal", "attack", "j", "quit", cwd=directory)
+            journal = Path(directory, "RelicRunJournal.txt")
+            self.assertEqual(
+                ["Stage=1, health=100, potions=2, score=0",
+                 "Stage=1, health=91, potions=2, score=0"],
+                journal.read_text(encoding="utf-8").splitlines(),
+            )
+            self.assertEqual(2, output.count("Expedition journal updated"))
+            self.assertIn("Guardian counterattacks survived or faced: 1.", output)
+
+    def test_journal_reports_open_failure(self):
+        with tempfile.TemporaryDirectory() as directory:
+            Path(directory, "RelicRunJournal.txt").mkdir()
+            output = play("7", "quit", cwd=directory)
+            self.assertIn("Could not write RelicRunJournal.txt", output)
+            self.assertIn("Guardian counterattacks survived or faced: 0.", output)
 
     def test_victory_and_all_rewards(self):
         output = play(*(["attack"] * 11))

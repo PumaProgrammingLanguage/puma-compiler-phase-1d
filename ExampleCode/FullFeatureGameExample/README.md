@@ -24,6 +24,7 @@ Type a command and press Enter. Commands ignore case and surrounding spaces. Typ
 - `rules` / `r` / `4`: show the rules without spending a turn.
 - `quit` / `q` / `5`: leave with your current score. End-of-file also ends the game.
 - `map` / `m` / `6`: show which guardians have been defeated, without spending a turn.
+- `journal` / `j` / `7`: append your current status to `RelicRunJournal.txt` in the current directory, without spending a turn. This is a log, not a save game; errors are reported in the game.
 
 An attack, guard, or used potion spends a turn; a surviving guardian immediately attacks. Invalid commands and unusable potions are free. Defeating a guardian earns 100, 200, or 300 points; defeat all three to win. Your health and potions carry between encounters. The status display shows the guardian's remaining health percentage and your next attack's damage.
 
@@ -38,7 +39,7 @@ An attack, guard, or used potion spends a turn; a surviving guardian immediately
 
 The game exercises sections and imports, enums, properties, functions with a constant parameter and default argument, object and value types, inheritance and method overriding, traits, method calls, numeric and Boolean values, sized integers, floating-point casts, binary literals, arithmetic, bitwise operators and compound assignment, comparisons and logical operators, conditional expressions, `if`/`else`, `while`, `repeat`, `break`, `continue`, `for`/`in` over both a native range and Unicode characters, `match`/`when`, returns, and string interpolation including integer and floating-point formatting. It is a runnable example, not an exhaustive compiler conformance suite: other supported syntax and library features are demonstrated in the [alpha examples](../README.md) and compiler tests.
 
-The game has no save or load feature. An attempted journal using `PumaFile.Text` could not be compiled by the normal command-line compiler: its constructor and open-mode symbols were not resolved, even though isolated code-generation tests inject those symbols. No journal file is created by the game.
+The journal uses `PumaFile.Text.Open`, `WriteLn`, and `Close`; it requires a compiler built from the current source containing the `PumaFile.Text` import support. It appends to the journal only when requested and cannot restore a game.
 
 ## Automated playthroughs
 
@@ -48,4 +49,4 @@ After building, run from this directory (Python 3 is needed only for these check
 python test_game.py -v
 ```
 
-The tests exercise victory, defeat, rules, map progress, guarding, potion use and exhaustion, input aliases, invalid input, quitting, and end-of-file.
+The tests exercise victory, defeat, rules, map progress, journal append and failure, guarding, potion use and exhaustion, input aliases, invalid input, quitting, and end-of-file.

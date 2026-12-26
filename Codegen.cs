@@ -38,6 +38,7 @@ namespace Puma
             var allNodes = EnumerateAllNodes(ast).ToList();
             var externalSymbolTable = CreateExternalSymbolTable(externalSymbols);
             AddConsoleSymbols(externalSymbolTable, ast);
+            AddFileTextSymbols(externalSymbolTable, ast);
             foreach (var declaration in ast)
             {
                 var name = declaration switch
@@ -2607,6 +2608,30 @@ namespace Puma
                     foreach (var import in imports.Where(use => use.Alias != null))
                     {
                         var aliasName = $"{import.Alias}.{name}";
+                        symbols.TryAdd(aliasName, symbol with { Name = aliasName });
+                    }
+                }
+            }
+        }
+
+        private static void AddFileTextSymbols(Dictionary<string, ExternalSymbol> symbols, List<Node> ast)
+        {
+            foreach (var import in ast.OfType<UseStatementAstNode>()
+                .Where(use => !use.IsFilePath && use.Target == "PumaFile.Text" && use.ResolvedImport == null))
+            {
+                Register("PumaFile.Text", "PumaFile::Text");
+                foreach (var mode in new[] { "READ", "WRITE", "WRITE_NEW", "READ_WRITE", "READ_WRITE_NEW" })
+                {
+                    Register($"PumaFile.Text.OpenMode.{mode}", $"PumaFile::Text::OpenMode::{mode}");
+                }
+
+                void Register(string name, string cppName)
+                {
+                    var symbol = new ExternalSymbol(name, ExternalSymbolKind.ValueType, CppName: cppName);
+                    symbols.TryAdd(name, symbol);
+                    if (import.Alias is { } alias)
+                    {
+                        var aliasName = alias + name["PumaFile.Text".Length..];
                         symbols.TryAdd(aliasName, symbol with { Name = aliasName });
                     }
                 }

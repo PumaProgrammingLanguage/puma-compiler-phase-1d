@@ -90,6 +90,23 @@ namespace test
                 Assert.AreEqual("hello file\n", File.ReadAllText(Path.Combine(directory, "opened.txt")).Replace("\r\n", "\n")));
         }
 
+        [DataTestMethod]
+        [DataRow("PumaFile.Text", "PumaFile.Text", "READ")]
+        [DataRow("PumaFile.Text as T", "T", "WRITE")]
+        [DataRow("PumaFile.Text as T", "T", "WRITE_NEW")]
+        [DataRow("PumaFile.Text as T", "T", "READ_WRITE")]
+        [DataRow("PumaFile.Text as T", "T", "READ_WRITE_NEW")]
+        public void NormalImport_ResolvesTextAndOpenModes(string import, string name, string mode)
+        {
+            var source = $"use\n    {import}\nfunctions\n    OpenFile(path str) bool\n        file = {name}(path, {name}.OpenMode.{mode})\n        return file.IsOpen()\n";
+            var ast = new Parser().Parse(new Lexer().Tokenize(source));
+            var symbols = new PumaImportResolver().Resolve(ast, Path.Combine(Path.GetTempPath(), "main.puma"));
+            var result = new Codegen().GenerateResult(ast, symbols);
+            var expected = $"#include <PumaType/String.hpp>\n#include <PumaFile/Text.hpp>\n\n// functions\nbool OpenFile(PumaType::String path)\n{{\n    auto file = PumaFile::Text(path, PumaFile::Text::OpenMode::{mode});\n    return file.IsOpen();\n}}";
+            Assert.AreEqual(expected, Normalize(result.SourceCode));
+            CollectionAssert.AreEqual(new[] { "PumaFile", "PumaType" }, result.RequiredRuntimeLibraries.ToArray());
+        }
+
         private static CodeGenerationResult Generate(string source)
         {
             var ast = new Parser().Parse(new Lexer().Tokenize(source));

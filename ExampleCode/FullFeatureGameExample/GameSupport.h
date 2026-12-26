@@ -25,6 +25,7 @@ inline int ReadGameCommand()
 	if (input == "rules" || input == "r" || input == "4") return 4;
 	if (input == "quit" || input == "q" || input == "5") return 5;
 	if (input == "map" || input == "m" || input == "6") return 6;
+	if (input == "journal" || input == "j" || input == "7") return 7;
 	return 0;
 }
 
