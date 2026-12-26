@@ -3,7 +3,7 @@ use
 
 start
 	letter = 'A'
-	currency = '\u20AC'
+	currency = 20AC hex char
 	escaped = "line one\nline two"
 	verbatim = "C:/puma/{examples}" vstr
 	explicitString = "explicit string" str

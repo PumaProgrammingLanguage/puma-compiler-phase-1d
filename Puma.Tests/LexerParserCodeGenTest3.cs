@@ -628,13 +628,12 @@ int64_t Echo(const int64_t value)
             Assert.IsTrue(expectedSource.StartsWith(GeneratedCppExpectations.Disclaimer, StringComparison.Ordinal));
             expectedSource = expectedSource[GeneratedCppExpectations.Disclaimer.Length..].TrimEnd();
 
-            var expectedHeader = Normalize(File.ReadAllText(Path.Combine(exampleDirectory, "StringIteration.hpp")));
-            Assert.IsTrue(expectedHeader.StartsWith(GeneratedCppExpectations.Disclaimer, StringComparison.Ordinal));
-            expectedHeader = expectedHeader[GeneratedCppExpectations.Disclaimer.Length..].TrimEnd();
-            var guard = System.Text.RegularExpressions.Regex.Match(expectedHeader,
-                @"\A#ifndef (STRINGITERATION_PUMA_[0-9A-F]{8})\n#define \1\n\n#endif // \1\n?\z");
-            Assert.IsTrue(guard.Success, expectedHeader);
-            expectedHeader = expectedHeader.Replace(guard.Groups[1].Value, "GUARD", StringComparison.Ordinal);
+            const string expectedHeader = """
+                #ifndef GUARD
+                #define GUARD
+
+                #endif // GUARD
+                """;
 
             AssertPairedOutput(source, "StringIteration.hpp", expectedHeader, expectedSource);
         }

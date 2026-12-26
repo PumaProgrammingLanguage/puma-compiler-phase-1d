@@ -19,7 +19,7 @@ ControlFlow.exe
 | `ControlFlow` | `if`/`else`, `while`, `continue`, `break`, `repeat`, `match`/`when` | Total `8`, two repeats, `match: two` |
 | `FunctionsAndProperties` | Module property, constant parameter, default argument in a function body, nested calls, numeric and string returns | Default `7`, nested result `12`, one visit |
 | `Enumerations` | Implicit, explicit, and computed enum values; cast and matching | Numeric values `6` and `10`; status `done` |
-| `TextLiterals` | Character and Unicode escapes, UTF-8 byte count, verbatim strings, explicit `str`, escaped braces | Prints `A` and `€` (three UTF-8 bytes), plus a literal path and braces |
+| `TextLiterals` | Character literals, hexadecimal character notation, UTF-8 byte count, verbatim strings, explicit `str`, escaped braces | Prints `A` and `€` (three UTF-8 bytes), plus a literal path and braces |
 | `NativeRange` | Importing a bundled C++ header, calling a native function, `for`/`in`, indexing | Second element `5`; sum `16` |
 | `TypeMethods` | Importing Puma value and object types, constructing each, calling `SetCount` and `Next` | `ValueCounter result=8` and `ObjectCounter result=8` |
 | `ObjectInheritance` | Two-level object inheritance through Base → Middle → Leaf, inherited properties/functions, and an overridden function | `Object inheritance result=8` |

@@ -15,6 +15,8 @@
 //   See the License for the specific language governing permissions and
 //   limitations under the License.
 
+using System.Globalization;
+using System.Text;
 using System.Text.RegularExpressions;
 using static Puma.Lexer;
 
@@ -2093,14 +2095,28 @@ namespace Puma
                                 _ => value.All(c => c is '0' or '1')
                             };
                             if (!valid) throw CreateParserException($"Invalid {radix.TokenText} literal '{value}'.", token);
-                            value = radix.TokenText switch
-                            {
-                                "hex" => "0x" + value,
-                                "oct" => "0" + value,
-                                _ => "0b" + value
-                            };
                             _index = radixIndex + 1;
                             sourceSpan = new SourceSpan(token.StartLine, token.StartColumn, radix.StartLine, radix.StartColumn + radix.TokenText.Length);
+                            if (radix.TokenText == "hex" && _index < _tokens.Count && _tokens[_index].TokenText == "char")
+                            {
+                                if (!int.TryParse(value, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var codePoint)
+                                    || !Rune.IsValid(codePoint))
+                                {
+                                    throw CreateParserException($"Invalid hexadecimal character literal '{value}'.", token);
+                                }
+                                value = $"'\\U{codePoint:X8}'";
+                                var suffix = _tokens[_index++];
+                                sourceSpan = new SourceSpan(token.StartLine, token.StartColumn, suffix.StartLine, suffix.StartColumn + suffix.TokenText.Length);
+                            }
+                            else
+                            {
+                                value = radix.TokenText switch
+                                {
+                                    "hex" => "0x" + value,
+                                    "oct" => "0" + value,
+                                    _ => "0b" + value
+                                };
+                            }
                         }
 
                         if (_index < _tokens.Count

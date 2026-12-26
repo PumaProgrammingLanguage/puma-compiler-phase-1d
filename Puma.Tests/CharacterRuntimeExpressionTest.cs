@@ -43,6 +43,9 @@ namespace test
         [DataRow("'é'", "\\xC3\\xA9")]
         [DataRow("'\\u20AC'", "\\xE2\\x82\\xAC")]
         [DataRow("'\\U0001F600'", "\\xF0\\x9F\\x98\\x80")]
+        [DataRow("41 hex char", "\\x41")]
+        [DataRow("20AC hex char", "\\xE2\\x82\\xAC")]
+        [DataRow("1F600 hex char", "\\xF0\\x9F\\x98\\x80")]
         public void CharacterExpressions_EmitExactUtf8AndExecuteAgainstRuntime(string literal, string bytes)
         {
             var source = $"properties\n    value = {literal}\n\nfunctions\n    Echo(c char = {literal}) char\n        return c\n    Literal() char\n        return {literal}\n    Apply()\n        value = Echo(Literal())\n    Default()\n        value = Echo()\n";
@@ -55,6 +58,17 @@ namespace test
 
             var nativeAssertions = $"\n#include <cstring>\nint main()\n{{\n    const char expected[] = \"{bytes}\";\n    if (value.Size() != sizeof(expected) - 1 || std::memcmp(value.ToUTF8(), expected, sizeof(expected) - 1) != 0) return 1;\n    Apply();\n    if (std::memcmp(value.ToUTF8(), expected, sizeof(expected) - 1) != 0) return 2;\n    Default();\n    if (std::memcmp(value.ToUTF8(), expected, sizeof(expected) - 1) != 0) return 3;\n    return 0;\n}}\n";
             CompileAndRun(generated.SourceCode + nativeAssertions);
+        }
+
+        [DataTestMethod]
+        [DataRow("0D800 hex char")]
+        [DataRow("110000 hex char")]
+        [DataRow("0FFFFFFFFFFFFFFFF hex char")]
+        public void HexCharacter_InvalidCodePoint_ReportsError(string literal)
+        {
+            var tokens = new Lexer().Tokenize($"start\n    value = {literal}\n");
+            var error = Assert.ThrowsException<InvalidOperationException>(() => new Parser().Parse(tokens));
+            StringAssert.Contains(error.Message, "Invalid hexadecimal character literal");
         }
 
         [TestMethod]
