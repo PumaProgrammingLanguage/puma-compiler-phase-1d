@@ -33,6 +33,18 @@ hello.exe
 
 The compiler also creates `hello.cpp` and `hello.hpp` beside your source file.
 
+## Try the Relic Run game
+
+The installation package includes **Relic Run**, a turn-based console adventure written in Puma. Open `PumaGameExample\README.md` for instructions and game rules.
+
+From an x64 Visual Studio developer command prompt, build and run it with:
+
+```cmd
+cd PumaGameExample
+Build.bat
+RelicRun.exe
+```
+
 ## Troubleshooting
 
 - If the installer reports a missing payload, extract the complete ZIP again and keep its contents together.

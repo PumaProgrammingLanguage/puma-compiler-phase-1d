@@ -1,0 +1,13 @@
+type
+	Expedition is value
+
+properties
+	score = 0 int
+
+functions
+	AddScore(points int) int
+		score += points
+		return score
+
+	Score() int
+		return score

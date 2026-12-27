@@ -1,0 +1,9 @@
+use
+	Vitality.puma
+
+type
+	Adventurer is object has Vitality
+
+functions
+	GuardBonus() int
+		return 4
