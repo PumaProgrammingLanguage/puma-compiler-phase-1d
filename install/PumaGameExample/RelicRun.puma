@@ -74,7 +74,7 @@ start
 			if command < 0
 				WriteLn("Input closed. Your expedition ends here.")
 				quit = true
-				continue
+				break
 			guarding = false
 			action = true
 			match command
