@@ -55,11 +55,9 @@ start
 	guardianMaximum = 0
 	guardianPercent = 0.0
 	nextDamage = 0
-	inscription = "☾★☽"
-	moonSeal = 263D hex char
+	inscription = "☾★☽" // Unicode characters for the moon relic inscription
+	moonSeal = 263D hex char // Unicode character for the moon seal symbol
 	repeat
-		if stage > 3 or not hero.IsAlive() or quit
-			break
 		guardianMaximum = rules.guardianBaseHealth + stage * rules.guardianHealthPerStage
 		beforeBattle = expedition
 		guardian.Prepare(stage, guardianMaximum)
@@ -72,7 +70,8 @@ start
 			WriteLn("Choose attack, guard, potion, map, journal, log, rules, or quit:")
 			command = ReadGameCommand()
 			if command < 0
-				WriteLn("Input closed. Your expedition ends here.")
+				WriteLn("\nInput closed. Your expedition ends here.")
+				Pause()
 				quit = true
 				break
 			guarding = false
@@ -130,17 +129,26 @@ start
 			WriteLn("Guardian defeated! You earn {points} points.")
 			WriteLn("Expedition score: {beforeBattle.Score()} -> {expedition.Score()}.")
 			stage += 1
+			Pause()
+		// check for end conditions
+		if stage > 3 or not hero.IsAlive() or quit
+			break
+		// end of guardian loop
+	// check state of expedition at end of game
 	if quit
 		WriteLn("You leave the ruins with {expedition.Score()} points.")
+		Pause()
 	else
 		if hero.IsAlive()
-			WriteLn("VICTORY! The Moon Relic is yours. Score: {expedition.Score()}.")
+			WriteLn("\nVICTORY! The Moon Relic is yours. Score: {expedition.Score()}.")
 			WriteLn("The moon seal: {moonSeal}")
 			WriteLn("Its inscription shines:")
 			for rune in inscription
 				WriteLn(rune)
+			Pause()
 		else
-			WriteLn("DEFEAT! The ruins claim another adventurer. Score: {expedition.Score()}.")
+			WriteLn("\nDEFEAT! The ruins claim another adventurer. Score: {expedition.Score()}.")
+			Pause()
 	WriteLn("Guardian counterattacks survived or faced: {turns}.")
 
 functions
