@@ -1,203 +1,400 @@
-# Puma Language Guide (Compiler v0.3.0)
+# ~~***Puma Programming Language Guide**
 
-This guide describes the Puma language features implemented by the v0.3.0 compiler in this repository. Puma uses an indentation-based syntax and the compiler translates source files to C++ before invoking `clang++`. The language specification describes a broader design than this compiler version implements: syntax accepted by the parser is not necessarily implemented in generated code or available in a runtime library.
+~~***Compiler v0.3.0 *· Aligned with Puma Programming Language Specification v1.12 *(December 2026)**
 
-For installing the compiler and building programs, start with [Getting Started](Getting-Started.md). For the full design, see the [Puma language specification](Puma%20Programming%20Language%20Specification.txt), the [specification summary](Puma-Programming-Language-Specification-Summary.md), and the [implementation discrepancy report](Puma-Specification-Implementation-Discrepancies.md). Runnable samples are in [ExampleCode](../ExampleCode/README.md).
 
-## Source files and sections
+## ~~***1. Quick Start & Philosophy**
 
-Puma source files are UTF-8 text files with the `.puma` extension. Indentation defines statement blocks; statements normally end at the end of their line. Use `//` for a single-line comment. The compiler also supports `/. ... ./` multiline comments.
+~~***Puma is a statically typed, type-safe, general-purpose language designed around six core goals: safety, organization, maintainability, readability, reliability, and efficiency. It blends procedural and object-oriented programming while keeping syntax minimal—using indentation instead of braces, avoiding unnecessary punctuation, and favoring defaults that make code cleaner and easier to read.**
 
-Files may contain these sections in this order:
 
-1. `use` — imports
-2. One of `module`, `type`, or `trait` — the file's principal declaration
-3. `enums`
-4. `records`
-5. `properties`
-6. One of `start` or `initialize`
-7. `finalize`
-8. `functions`
+~~*In **v0.3.0**, the Puma compiler translates .puma *source files to C++ before invoking clang++ *to produce an executable. Because the language specification outlines a broader long-term design than v0.3.0 currently implements, this guide highlights both how the language works and where v0.3.0 stops short.
 
-Sections are optional. If a file has no sections, its contents are treated as the program's start code. If a file has sections but no `module`, `type`, or `trait` section, it defaults to a module. Once a file uses explicit sections, put its code inside them. A file can define only one module, type, or trait, but it may contain multiple enums and records. Sections must follow the order above.
 
-A small console program can use a `start` section:
+### ~~***Your First Program**
 
-```puma
-use
-	PumaConsole
+~~***A minimal Puma console application:**
 
-start
-	WriteLn("Hello, World!")
-	Pause()
-```
 
-An application has a single `start` entry section in a module. Module `initialize` sections run before `start`; type and trait initialization runs when an instance is created. `finalize` is intended for cleanup. See [Getting Started](Getting-Started.md) for build commands and multi-file projects.
+~~***`WriteLn(“Hello, World!”)`**
 
-## Modules, types, and traits
 
-A module groups functions and properties under a name. Modules are not instantiated. A type defines an instantiable value or object; a trait is reusable behavior that a type can include. A file has at most one principal declaration.
+Same application with ~~***PumaConsole import, *start *section and a pause after the write line:**
 
-```puma
-module
-	Arithmetic
 
-functions
-	Add(left int, right int) int
-		return left + right
-```
+~~***use**
 
-A value type is assigned by value and is emitted as a C++ `struct`. An object type is assigned by reference and is emitted as a C++ class. A type can inherit one base type and may declare traits; examples exercise value and object types, inheritance, and overridden methods.
+~~    ***PumaConsole**
 
-```puma
-type Counter is value
 
-properties
-	Count = 0 int
+~~***start**
 
-functions
-	Increment()
-		Count += 1
-```
+~~    ***WriteLn("Hello, World!")**
 
-A trait is declared with `trait Name`. Traits are not instantiated. Trait and `has trait` behavior is not a complete general-purpose runtime dispatch system in v0.3; see [Known limitations](#known-limitations).
+~~    ***Pause()**
 
-## Properties, variables, and functions
 
-Properties belong to a module or type. Declare them with assignment syntax, not just a name and type:
+~~***For compiler installation and build commands, consult Getting-Started.md. For full design rules, see the *Puma Programming Language Specification*, the specification summary, and the implementation discrepancy report. Runnable examples are found in ExampleCode/ with a full game app in ExampleCode/FullFeatureGameExample/**
 
-```puma
-properties
-	Count = 0 int
-	Label = "items"
-```
 
-Properties are private by default. `public` may be used where a property or function needs public access. Functions are public by default. Current access syntax does not include the specification's `internal` modifier.
 
-Local variables are generally introduced by assignment, with their type inferred from the assigned value. Numeric literals can have an explicit type suffix, such as `0 int16` or `1.5 flt32`. Function parameters have declared types; functions may also declare a return type and default parameter values:
+## ~~***2. Program Structure & Life-cycle**
 
-```puma
-functions
-	Add(left int, right int = 1) int
-		return left + right
-```
+~~***Puma source files are UTF-8 text files with the .puma *extension. The language uses indentation (the off-side rule) to define statement blocks, and statements normally end at the end of the line. A ‘\\’ is used to a single statement to span multiple lines. Single-line comments and multi-line comments are supported.**
 
-Delegate declarations can be written in a `functions` section, for example `Handler(value int) delegate`. The v0.3 compiler emits these as C++ function-pointer typedefs with a `void` return; other delegate return behavior is not established.
+- ~~***Single-line comments: start with // and run to the end of the line.**
 
-Methods are functions declared within a type. `initialize` sections provide object initialization and may have parameters. `start` is the application's entry section. Only one `start` or `initialize` section is permitted per file, so multiple `initialize` overloads are not available. The compiler supports `const` for immutable parameters and related mutability checks; the specification spelling `constant` is not accepted by this compiler version. `readonly` and `readwrite` are also recognized for object access patterns.
+- ~~***Multi-line / inline comments: enclosed in /. ... ./ and may span lines or appear mid-line.**
 
-## Built-in values and literals
 
-The compiler's supported numeric families are signed and unsigned 8-, 16-, 32-, and 64-bit integers; 32- and 64-bit floating-point values; and 32- and 64-bit fixed-point values. Convenient spellings include `int` for `int64`, `uint` for `uint64`, `flt` for `flt64`, and `fix` for `fix64`. `bool` values are `true` and `false`. `char` represents a Unicode code point, and `str` is the UTF-8 string type.
+### ~~***The Eight-Section File Layout**
 
-Numeric literals support decimal, hexadecimal, octal, and binary forms. For example:
+~~***A .puma *file may contain up to eight optional sections. If multiple sections are defined in the source file, they must appear in this exact order:**
 
-```puma
-count = 10 int
-mask = 1010 bin
-color = 0FF hex
-mode = 077 oct
-ratio = 1.25 flt
-```
+1. ~~***use — Imports (Puma files, name-spaces, C++ headers)**
 
-The numeric base markers are literal syntax; they are not escape sequences inside strings. Explicit numeric casts and type suffixes are supported, and the compiler checks whether implicit numeric conversions are valid. Use explicit casts when a conversion is not implicit.
+2. ~~***module, type, or trait — The file's primary declaration (at most one per file)**
 
-## Expressions and operators
+3. ~~***enums — Enumeration definitions**
 
-Expressions support grouping, member access, function calls, indexing, numeric casts, and the following operator families:
+4. ~~***records — Record definitions**
 
-- Arithmetic: `+`, `-`, `*`, `/`, `%`
-- Shifts: `<<`, `>>`
-- Bitwise: `&`, `^`, `|`, and unary `~`
-- Comparisons: `<`, `>`, `<=`, `>=`, `==`, `!=`
-- Logical: `not`, `and`, `or`, and `!`
-- Increment/decrement: `++`, `--`
-- Conditional expression: `value if condition else other`
-- Pair and range expressions: `:` and `..`
-- Assignment and compound assignment, including `+=`, `-=`, `*=`, `/=`, `%=`, `&=`, `|=`, `^=`, `<<=`, and `>>=`
+5. ~~***properties — Module, type, or trait fields**
 
-Puma also supports comma-separated multi-expressions in the contexts implemented by the compiler. The parser rejects repeated consecutive relational operators, repeated equality operators, repeated pair/range operators, and repeated consecutive unary operators; use explicit grouping to make the intended expression clear. Assignment statements accept one assignment operator.
+6. ~~***start or initialize — Application entry point or type or module initialization**
 
-Example:
+7. ~~***finalize — Cleanup and tear-down logic**
 
-```puma
-sum = 0
-for value in 1..5
-	sum += value
-```
+8. ~~***functions — Functions, methods, and delegates**
 
-## Branching, loops, and matching
 
-The implemented statement forms include `if` / `else if` / `else`, `while`, `repeat`, `for` / `in`, `match` / `when`, `break`, and `continue`. Blocks are indented. A loop may iterate over supported ranges, strings (by Unicode character), and native ranges supplied through C++ interop.
+- ~~***Implicit defaults: If a file has no section keywords at all, its content is treated as an implicit start section (useful for quick scripting). If a Puma file omits module, type, or trait, tf default to a module.**
 
-```puma
-if count > 0
-	WriteLn("positive")
-else
-	WriteLn("zero or negative")
+- ~~***Plural sections: Although each Puma file defines only one module, type, or trait, it may declare multiple enums, records, properties and functions inside the section they belong.**
 
-match count
-	when 0
-		WriteLn("none")
-	when 1
-		WriteLn("one")
-```
 
-`match` emits a C++ switch for supported cases. `for` and loop control are exercised by the runnable examples. The `forall` keyword is not parallelized in v0.3; it emits an ordinary range loop. An optional nesting-depth value on `break` or `continue` is not implemented.
+### ~~***Execution Life-cycle**
 
-## Enums and records
+~~***An application has a single start *section inside a single module. Other modules can have initialize *sections that execute before start. Module finalize *sections run when the program exits. For types and traits, initialize *runs when an instance is created and finalize *runs when it is destroyed.**
 
-Enums provide named values and support implicit or explicit member initializers. Records generate value-like C++ structs; multiple records may be declared in a `records` section. Record packing syntax is recognized. Index expressions are supported in applicable contexts, including native ranges, but that does not imply support for Puma array, list, map, or sequence-literal containers; those are not established in v0.3. See the [Enumerations example](../ExampleCode/Enumerations.puma) and the multi-file [Relic Run example](../ExampleCode/FullFeatureGameExample/RelicRun.puma).
 
-## Strings and characters
+## ~~***3. Core Data: Types, Literals, Strings & Composites**
 
-Ordinary strings use UTF-8 and support interpolation. Put a variable, property, or supported expression in braces:
+### ~~***Built-In Scalar Types**
 
-```puma
-name = "Puma"
-WriteLn("Hello, {name}!")
-```
+~~***Puma provides signed and unsigned integers, floating-point numbers, fixed-point numbers, boolean, Unicode characters, and Unicode strings. UTF-8 encoding is used for all characters and strings.**
 
-Numeric interpolation supports width, padding, precision, and format codes, for example `{count:04d}`, `{ratio:.2f}`, and `{value:0.3g}`. Literal braces can be escaped as `{{` and `}}`. The supported numeric format codes are limited; unsupported formats are diagnosed. The `str` suffix is optional for ordinary strings. The `fstr` suffix is not supported.
 
-Use `vstr` when the string should be treated verbatim, without interpolation or escape conversion:
 
-```puma
-path = "C:\work\puma" vstr
-```
+| ~~***Category** | ~~***Keywords ** | ~~***Alias / Notes** |
+| - | - | - |
+| ~~***Signed integers** | ~~***int8, int16, int32, int64** | ~~***int** ***is an alias for int64** |
+| ~~***Unsigned integers** | ~~***uint8, uint16, uint32, uint64** | ~~***uint** ***is an alias for uint64** |
+| ~~***Floating-point** | ~~***flt32, flt64** | ~~***flt** ***is an alias for flt64** |
+| ~~***Fixed-point** | ~~***fix32, fix64** | ~~***fix** ***is an alias for fix64** |
+| ~~***Boolean** | ~~***bool** | ~~***Literals: true, false** |
+| ~~***Character** | ~~***char** | ~~***Single Unicode code point (4-byte storage)** |
+| ~~***String** | ~~***str** | ~~***UTF-8 string; vstr** ***for unformated strings** |
 
-The implementation has a limited escape set; `\\`, `\u`, `\U`, `\x`, and octal escapes are not supported as string escapes. For code points, use Puma character literals or numeric character notation as shown in [TextLiterals.puma](../ExampleCode/TextLiterals.puma). A Puma `Character` and `String`'s `ToUTF8()` APIs expose non-NUL-terminated UTF-8 bytes; use `Size()` for byte length rather than C string functions.
 
-## Imports and native interoperability
 
-A `use` section can import Puma source files, namespace-style Puma modules, and native headers. Imports may use an alias:
 
-```puma
-use
-	PumaConsole
-	CombatMath as Combat
-	Hero.puma
-```
 
-Puma source imports are resolved relative to the importing file. The compiler resolves imported symbols, emits paired `.hpp` and `.cpp` files, and uses generated headers for dependencies. Build each imported Puma file's generated `.cpp` implementation and link it with the entry-point build; consult [Getting Started](Getting-Started.md) or the [multi-file Build.bat](../ExampleCode/FullFeatureGameExample/Build.bat).
 
-Native C++ headers and functions can be used through imports, subject to the signatures and libraries available to the build. Phase 1 is a Puma-to-C++ compiler, not a direct LLVM IR compiler. Runtime facilities such as console, strings, characters, and file operations are supplied by Puma runtime libraries; they are not all intrinsic language features. For example, `PumaConsole` and `PumaFile.Text` require the corresponding installed runtime headers and libraries.
+~~***Numeric literals accept decimal, hexadecimal (hex), octal (oct), and binary (bin) markers, plus explicit type suffixes:**
 
-## Ownership and optional references
 
-The compiler includes ownership-related analysis and emits cleanup code for supported object patterns. This is an evolving implementation area; do not assume every lifetime, dynamic ownership, or memory-safety rule in the broader specification is fully implemented in v0.3.
+~~***count = 10 int**
 
-Optional references and `has` checks have parser and code-generation coverage, but `has` / `has trait` should be treated as partial rather than a complete nullable-reference and trait-dispatch runtime. Validate the specific use case with the current compiler and runtime.
+~~***mask = 1010 bin**
 
-## Known limitations and non-features in v0.3
+~~***color = FF hex**
 
-The following distinction matters: a keyword being reserved or accepted by the parser does not mean the feature runs correctly in a generated program.
+~~***mode = 77 oct**
 
-- **Not implemented as runtime features:** `yield`, `error`, and `catch` are emitted as comments in the tested code paths. They do not provide generators or exception handling.
-- **Partial:** `forall` is an ordinary loop, not parallel execution. `break` / `continue` depth is ignored. Optional-reference and trait checks, ownership/lifetime behavior, and some `match` behavior are not a complete realization of the specification.
-- **Not supported as specified:** `constant` (the compiler uses `const`), `internal` access, and 128-bit integer/floating/fixed-point types. Their appearance in the specification or lexer does not make them usable features.
-- **Not established in v0.3:** Puma array/list/map and sequence literals, and base-constructor or base-method calls such as `base(self)`. The specification describes these forms, but current implementation evidence does not establish working compiler and runtime support.
-- **Not available as language/compiler features:** static generic syntax, complete dynamic-generic semantics, runtime type switching / `TypeOf`, and direct LLVM IR generation.
-- **Runtime/library-dependent:** HTML display, file, console, and other library services require separately available libraries. A library API described in the specification is not necessarily included in this compiler repository or its installed runtime.
+~~***ratio = 1.25 flt**
 
-For the implementation's more detailed feature-by-feature differences, see the [implementation discrepancy report](Puma-Specification-Implementation-Discrepancies.md). For runnable examples of supported v0.3 behavior, start at [ExampleCode](../ExampleCode/README.md).
+
+~~***Numeric base markers are literal syntax rather than string escape sequences. The compiler checks implicit numeric conversions; use explicit casts when a conversion is not implicit.**
+
+
+### ~~***Strings and Characters**
+
+~~***Ordinary str *literals are UTF-8 and support brace interpolation, including numeric width, padding, precision, and format codes such as \{count:04d\}, \{ratio:.2f\}, and \{value:0.3g\} *(use \{\{ *and \}\} *for literal braces). The str and *fstr suffixes are obsolete; **
+
+
+~~***name = "Puma"**
+
+~~***WriteLn("Hello, \{name\}!")**
+
+
+~~*Use vstr suffix *for verbatim strings without interpolation or escape conversion:
+
+
+~~***path = "C:\\work\\puma" vstr**
+
+
+~~***In v0.3.0, string escape support is limited: \\\\, \\u, \\U, \\x, and octal escapes are not supported as string escapes. Supported escape sequences:**
+
+
+~~***. For code points, use character literals or numeric character notation (see TextLiterals.puma)**
+
+~~***. The ToUTF8() *API on Character *and String *exposes non-NUL-terminated UTF-8 bytes—always use Size() *for byte count rather than C string functions.  Size() is always in bytes and Length() is in element count.**
+
+
+### ~~***Enums and Records**
+
+- ~~***Enums define named constant values with implicit (zero-based auto-incrementing) or explicit member initialization.**
+
+- ~~***Records define grouped properties; multiple records may appear in one records section, and record pack syntax is recognized.**
+
+- ~~***Containers: While indexing works in supported contexts (strings); full Puma array, list, map, and sequence-literal containers are not established in v0.3.0. Example code might use C++ arrays. Future versions of the Puma standard library will support Array, List and a key-value pair.**
+
+~~***See Enumerations.puma *and the multi-file RelicRun.puma *sample for working examples.**
+
+
+
+
+## ~~***4. Expressions & Control Flow**
+
+### ~~***Operators**
+
+~~***Puma supports grouping (), member access ., function calls f(), indexing a\[i\], numeric casts, and these operator families:**
+
+- ~~***Arithmetic: +, -, \*, /, %**
+
+- ~~***Bit shifts: \<\<, \>\>**
+
+- ~~***Bit-wise: &, ^, |, unary ~**
+
+- ~~***Comparisons: \<, \>, \<=, \>=, ==, !=**
+
+- ~~***Logical: not, and, or**
+
+- ~~***Increment / decrement: ++, --**
+
+- ~~***Conditional expression: value if condition else other\_value**
+
+- ~~***Pairs and ranges: :, ..**
+
+- ~~***Assignment & compound assignment: =, +=, -=, \*=, /=, %=, &=, |=, ^=, \<\<=, \>\>=**
+
+~~***Comma-separated multi-expressions are supported. **
+
+
+### ~~***Branching, Loops, and Matching**
+
+~~***Indented control-flow statements include if */ else if */ else, while, repeat, for */ in, match */ when, break, and continue. Loops can iterate over supported ranges, strings, and native ranges from C++ interop.**
+
+
+~~***sum = 0**
+
+~~***for value in 1..5**
+
+~~***    sum += value**
+
+
+~~***if sum \> 10**
+
+~~***    WriteLn("large")**
+
+~~***else**
+
+~~***    WriteLn("small")**
+
+
+
+~~***match sum**
+
+~~***    when 0**
+
+~~***        WriteLn("none")**
+
+~~***    when 15**
+
+~~***WriteLn("expected")**
+
+
+## ~~***5. Properties, Variables & Functions**
+
+### ~~***Properties and Variables**
+
+~~***Properties belong to a module, type, or trait and must be declared with assignment syntax rather than just a name and type:**
+
+
+~~***properties**
+
+~~***    Count = 0 int**
+
+~~***    Label = "items"**
+
+
+- ~~***Visibility defaults: Properties are private by default; functions are public by default. **
+
+- ~~***Public properties: Declare properties as public for external access. **
+
+- ~~***Local variables: Introduced by assignment, with their type inferred from the assigned value.**
+
+
+### ~~***Functions, Methods, and Delegates**
+
+~~***The example below is a functions that takes an two integer parameters. The second parameter has a default value of 1.  The return is also an integer:**
+
+
+~~***functions**
+
+~~***    Add(left int, right int = 1) int**
+
+~~***        return left + right**
+
+
+
+## ~~***6. Modules, Types & Traits**
+
+### ~~***Modules**
+
+~~***A module groups functions and properties under a common name space. Members are accessed via the module’s name. **
+
+
+~~***module**
+
+~~***    Arithmetic**
+
+
+~~***functions**
+
+~~***    Add(left int, right int) int**
+
+~~***        return left + right**
+
+
+~~***    Sub(left int, right int) int**
+
+~~***        return left – right**
+
+
+### ~~***Value Types vs. Object Types**
+
+### ~~***The type section declares the file as a value or object type definition. These user defined types can be used to defined variables, properties, parameters and function return type.  A type inherits one base type (value or object) and optionally inherits multiple traits.**
+
+- ~~***Value types are assigned by value and inherit value or another value type.**
+
+- ~~***Object (reference) types are assigned by reference and inherit object or another object type.**
+
+
+### Value Type Example
+
+~~***type**
+
+~~***    Counter is value**
+
+
+~~***properties**
+
+~~***    Count = 0 int**
+
+
+~~***functions**
+
+~~***    Increment()**
+
+~~***        Count += 1**
+
+
+~~***    Decrement()**
+
+~~***        Count -= 1**
+
+
+### Object Type Example
+
+
+~~***type**
+
+~~***    Game is object**
+
+
+~~***properties**
+
+~~***    TotalPoints = 0 int**
+
+
+~~***functions**
+
+~~***    PointsEarned(earned int)**
+
+~~***        TotalPoints += earned**
+
+
+### ~~***Traits**
+
+~~***The trait sections declares the file as a trait definition.**
+
+
+~~***Trait**
+
+~~***    FirstPerson**
+
+
+~~***properties**
+
+~~***    // coordanates**
+
+~~***    x = 0.0**
+
+~~***    y = 0.0**
+
+
+~~***functions**
+
+~~***    Move(moveX flt, moveY flt)**
+
+~~***        x += moveX**
+
+~~***        y += moveY**
+
+
+## ~~***7. Imports, C++ Interop & Ownership**
+
+### ~~***Imports and Multi-File Builds**
+
+~~***A use *section imports libraries, C++ headers, .puma files, with optional as *aliases:**
+
+
+~~***use**
+
+~~***    PumaConsole**
+
+~~***    CombatMath as Combat**
+
+~~***    Hero.puma**
+
+
+The Puma standard libraries currently include the PumaConsole and PumaFile.  For PumaType define the puma types that have keywords to declare them.  Use the keywords for the builtin types, not the name in the PumaType libraries.
+
+
+### ~~***Ownership and Optional References**
+
+~~***The compiler includes ownership-related analysis and emits cleanup code for supported object patterns. Because this area is still evolving, do not assume every lifetime, dynamic ownership, or memory-safety rule from the specification is fully enforced in v0.3.0.**
+
+
+
+## ~~***8. v0.3.0 Limitations & Spec Gaps**
+
+~~***Features not supported in v0.3.0 of the Puma compiler.**
+
+
+| ~~***Status** | ~~***Feature / Area** | ~~***v0.3.0 Behavior** |
+| - | - | - |
+| ~~***Not implemented** | ~~***yield, error, catch** | ~~***Emitted as comments in tested paths; no generators or exceptions** |
+| ~~***Partial** | ~~***forall** | ~~***Compiles as a normal sequential range loop (not parallelized)** |
+| ~~***Partial** | ~~***break** ***/ continue** ***depth** | ~~***Optional nesting-depth argument is ignored** |
+| ~~***Partial** | ~~***has, has trait, ownership, match** | ~~***Incomplete relative to the full specification** |
+| ~~***Not supported as specified** | ~~***constant, internal, 128-bit numeric types** | ~~***Use const** ***instead of constant; internal** ***and 128-bit types are unusable** |
+| ~~***Not established** | ~~***Array / list / map / sequence literals; base(self)** | ~~***Present in the spec, not established as working in v0.3.0** |
+| ~~***Not available** | ~~***Dynamic generics (polymorphism), LLVM IR** | ~~***V0.3.0 uses the C++ programming language as the intermediate language.** |
+| ~~***Library-dependent** | ~~***HTML display, file, console APIs** | ~~***Require separately installed runtime libraries** |
+
+
+~~***For feature-by-feature differences, see Puma-Specification-Implementation-Discrepancies.md. For verified v0.3.0 samples, start at ExampleCode/README.md.**
+
