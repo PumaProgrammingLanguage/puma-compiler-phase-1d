@@ -33,7 +33,7 @@
 - For Puma numeric interpolation coverage, remove the invalid `{x:f}` fixture with integer `x`; retain the corrected, type-appropriate regression with `{x:02d}`, `{y:.2f}`, and `{z:0.3g}` instead of restoring the removed fixture.
 
 ## Specification Reference
-- The specification text file is located at `C:\Users\dabur\source\repos\Puma Programming Language Specification.txt`.
+- The external specification text file is located at `%USERPROFILE%\source\repos\Puma Programming Language Specification.txt`.
 
 ## Version Control
 - Always commit `.github/upgrades/scenarios/new-dotnet-version_7f6cdd/scenario.json` when it is modified, alongside related changes.

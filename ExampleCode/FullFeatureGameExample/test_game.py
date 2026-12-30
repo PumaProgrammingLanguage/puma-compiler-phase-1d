@@ -25,6 +25,7 @@ def play(*commands, cwd=None):
 class RelicRunTests(unittest.TestCase):
     def test_rules_invalid_and_unusable_potion_cost_no_turn(self):
         output = play("rules", "nonsense", "potion", "quit")
+        self.assertIn("RELIC RUN 0.3.0", output)
         self.assertIn("RULES: Defeat all three guardians", output)
         self.assertIn("Unknown command.", output)
         self.assertIn("You cannot use a potion now", output)
@@ -32,7 +33,7 @@ class RelicRunTests(unittest.TestCase):
         self.assertNotIn("The guardian hits you", output)
 
     def test_guard_charges_one_attack_without_stacking(self):
-        output = play(" G ", "guard", "a", "attack", "q")
+        output = play(" G ", "guard", "a", "attack", "", "q")
         self.assertEqual(2, output.count("The guardian hits you for 3 damage."))
         self.assertIn("Your next attack deals 27 damage.", output)
         self.assertIn("You strike for 27 damage!", output)
@@ -55,8 +56,8 @@ class RelicRunTests(unittest.TestCase):
         self.assertIn("Guardian counterattacks survived or faced: 4.", output)
 
     def test_map_tracks_defeated_guardians_without_spending_a_turn(self):
-        output = play("map", "attack", "attack", "attack", "m",
-                      "attack", "attack", "attack", "attack", "6", "quit")
+        output = play("map", "attack", "attack", "attack", "", "m",
+                      "attack", "attack", "attack", "attack", "", "6", "quit")
         maps = output.split("EXPEDITION MAP")[1:]
         self.assertEqual(3, len(maps))
         self.assertIn("[waiting] Stone sentry", maps[0])
@@ -104,7 +105,8 @@ class RelicRunTests(unittest.TestCase):
             self.assertIn("Guardian counterattacks survived or faced: 0.", output)
 
     def test_victory_and_all_rewards(self):
-        output = play(*(["attack"] * 11))
+        commands = ["attack"] * 3 + [""] + ["attack"] * 4 + [""] + ["attack"] * 4 + ["", ""]
+        output = play(*commands)
         self.assertIn("Guardian treasure available: 0600 points.", output)
         self.assertIn("guardian health=40 (100.0%)", output)
         self.assertIn("guardian health=21 (52.5%)", output)
@@ -121,17 +123,46 @@ class RelicRunTests(unittest.TestCase):
         self.assertIn("The moon seal: ☽", output)
         self.assertIn("Its inscription shines:\n☾\n★\n☽\n", output.replace("\r\n", "\n"))
         self.assertIn("Guardian counterattacks survived or faced: 8.", output)
+        self.assertNotIn("Input closed.", output)
+        self.assertNotIn("DEFEAT!", output)
+        self.assertNotIn("You leave the ruins", output)
 
     def test_defeat(self):
         output = play(*(["guard"] * 34))
         self.assertIn("DEFEAT!", output)
         self.assertIn("Guardian counterattacks survived or faced: 34.", output)
         self.assertNotIn("VICTORY!", output)
+        self.assertNotIn("You leave the ruins", output)
+        self.assertNotIn("ember witch", output)
+
+    def test_defeat_after_guardian_cleared(self):
+        output = play(*(["attack"] * 3 + [""] + ["guard"] * 21))
+        self.assertIn("Guardian defeated! You earn 100 points.", output)
+        self.assertIn("DEFEAT! The ruins claim another adventurer. Score: 100.", output)
+        self.assertIn("Guardian counterattacks survived or faced: 23.", output)
+        self.assertNotIn("moon dragon", output)
+        self.assertNotIn("VICTORY!", output)
+        self.assertNotIn("You leave the ruins", output)
+
+    def test_quit_or_closed_input_after_guardian_cleared(self):
+        for commands, closed in ((["quit"], False), ([], True)):
+            with self.subTest(closed=closed):
+                output = play(*(["attack"] * 3 + [""] + commands))
+                self.assertEqual(1, output.count("Guardian defeated!"))
+                self.assertIn("ember witch", output)
+                self.assertIn("You leave the ruins with 100 points.", output)
+                self.assertEqual(closed, "Input closed." in output)
+                self.assertNotIn("moon dragon", output)
+                self.assertNotIn("VICTORY!", output)
+                self.assertNotIn("DEFEAT!", output)
 
     def test_closed_input_ends_without_spinning(self):
         output = play()
         self.assertIn("Input closed. Your expedition ends here.", output)
         self.assertIn("You leave the ruins with 0 points.", output)
+        self.assertNotIn("ember witch", output)
+        self.assertNotIn("VICTORY!", output)
+        self.assertNotIn("DEFEAT!", output)
 
     def test_aliases_case_and_whitespace(self):
         output = play("  RuLeS  ", "1", "2", "3", "5")
