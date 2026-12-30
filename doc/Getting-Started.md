@@ -126,14 +126,13 @@ The compiler accepts only one `.puma` source file per invocation. Additional sou
 As an alternative, compile each Puma file separately to an object file and link the objects into the executable. This allows unchanged objects to be reused in incremental builds instead of recompiling every C++ source. From an x64 Visual Studio Developer Command Prompt, the following commands build the `Main.puma` and `Helpers.puma` project above, assuming neither file requires a Puma runtime library:
 
 ```
-puma -emit-c Helpers.puma
 puma Helpers.puma -c -o Helpers.obj
 
 puma Main.puma -c -o Main.obj
 clang++ --target=x86_64-pc-windows-msvc -fms-runtime-lib=dll Main.obj Helpers.obj -o MyProject.exe
 ```
 
-Generate headers for all imported Puma files before compiling any file that includes them. `puma` passes `-c` to `clang++` to compile without linking. The `-c` invocations also regenerate their own `.cpp` and `.hpp` files. Include an object for every required Puma source in the final link. Use the same `clang++` configured for Puma; if using `PUMA_CLANGXX`, invoke `"%PUMA_CLANGXX%"` instead of `clang++` in the link command.
+Each `puma <file>.puma -c` invocation generates that file's `.cpp` and `.hpp` and compiles the generated `.cpp` to an object in the same command; a separate `-emit-c` step is not needed. Compile imported Puma files first so their generated headers exist before compiling files that include them. `puma` passes `-c` to `clang++` to compile without linking. Include an object for every required Puma source in the final link. Use the same `clang++` configured for Puma; if using `PUMA_CLANGXX`, invoke `"%PUMA_CLANGXX%"` instead of `clang++` in the link command.
 
 When any object uses the Puma runtime, the final `clang++` link must also include the runtime libraries required by **all** the objects, not just the entry point. For example, a project using PumaConsole and PumaType can link with:
 
