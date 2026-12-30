@@ -122,6 +122,30 @@ MyProject.exe
 
 The compiler accepts only one `.puma` source file per invocation. Additional source arguments in the final build command are generated C++ files passed through to `clang++`, not extra Puma entry points. The multi-file workflow used by the repository's game example is in [`ExampleCode/FullFeatureGameExample/Build.bat`](../ExampleCode/FullFeatureGameExample/Build.bat) and its [README](../ExampleCode/FullFeatureGameExample/README.md).
 
+### Building with object files
+
+As an alternative, compile each Puma file separately to an object file and link the objects into the executable. This allows unchanged objects to be reused in incremental builds instead of recompiling every C++ source. From an x64 Visual Studio Developer Command Prompt, the following commands build the `Main.puma` and `Helpers.puma` project above, assuming neither file requires a Puma runtime library:
+
+```cmd
+puma -emit-c Helpers.puma
+puma -emit-c Main.puma
+puma Helpers.puma -c -o Helpers.obj
+puma Main.puma -c -o Main.obj
+clang++ --target=x86_64-pc-windows-msvc -fms-runtime-lib=dll Main.obj Helpers.obj -o MyProject.exe
+```
+
+Generate headers for all imported Puma files before compiling any file that includes them. `-emit-c` generates C++ and headers but does not compile them; `-c` is passed to `clang++` to compile without linking. The `-c` invocations also regenerate their own `.cpp` and `.hpp` files. Include an object for every required Puma source in the final link. Use the same `clang++` configured for Puma; if using `PUMA_CLANGXX`, invoke `"%PUMA_CLANGXX%"` instead of `clang++` in the link command.
+
+When any object uses the Puma runtime, the final `clang++` link must also include the runtime libraries required by **all** the objects, not just the entry point. For example, a project using PumaConsole and PumaType can link with:
+
+```cmd
+clang++ --target=x86_64-pc-windows-msvc -fms-runtime-lib=dll Main.obj Helpers.obj "%PUMA_STDLIB_ROOT%\lib\x64\Release\PumaConsole.lib" "%PUMA_STDLIB_ROOT%\lib\x64\Release\PumaType.lib" -o MyProject.exe
+```
+
+Add other required libraries, such as `PumaFile.lib`, and any native libraries as needed. Puma normally selects runtime libraries for the file being compiled, but the standalone `clang++` link does not do that automatically. During `puma -c`, Clang may warn that those library inputs and search paths are unused because no linking occurs; they are still needed in the final link.
+
+For incremental builds, regenerate changed sources and rebuild affected objects, including files that depend on changed generated headers; then relink. Changes to compiler options or dependencies can also require rebuilding. Use a build script or build system to track these dependencies and stop on errors rather than blindly rerunning every command above.
+
 ## Useful next steps
 
 - Browse [`ExampleCode`](../ExampleCode/README.md) for small programs covering expressions, control flow, types, imports, and strings.
