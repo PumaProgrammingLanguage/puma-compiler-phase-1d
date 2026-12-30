@@ -6,5 +6,5 @@ This beta pre-release for win-x64 contains most of the features that will be in 
 
 This installer will install the Puma compiler, the Puma standard library, clang++ compiler and .NET 10.
 
-There is an example game with a batch file to build the game.  This game was intended to alpha test the features supported by the Puma compiler version 0.3.  It is not necessarily the best way to write code in Puma but it can be used as examples of what features are available in this release.  
+There are example files included in the zip file including game with a batch files to build the examples.  These example puma files was written to alpha test the features supported by the Puma compiler version 0.3.  They can be used as examples of what features are available in this release.
 
