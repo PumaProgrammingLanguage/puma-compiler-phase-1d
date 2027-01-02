@@ -1,22 +1,14 @@
 # Getting Started with Puma
 
-This guide introduces the Puma source layout and shows how to build a single-file program and a multi-file project with the current compiler. Puma source files use the `.puma` extension. The compiler translates Puma to C++ and invokes `clang++` to build native Windows executables.
+This guide introduces the Puma source layout and shows how to build single-file and multi-file projects. Puma source files use the `.puma` extension. The compiler translates Puma to C++ and invokes `clang++` to build native macOS ARM64 executables.
 
-Puma and its compiler are still evolving. For the features implemented in v0.3 and their limitations, see the [Puma Language Guide](https://github.com/PumaProgrammingLanguage/puma-compiler-phase-1d/blob/main/doc/Puma-Guide.md). For the complete language design, see the [Puma Programming Language Specification](https://github.com/PumaProgrammingLanguage/puma-compiler-phase-1d/blob/main/doc/Puma%20Programming%20Language%20Specification.md) and its [summary](https://github.com/PumaProgrammingLanguage/puma-compiler-phase-1d/blob/main/doc/Puma-Programming-Language-Specification-Summary.md). Runnable samples are in [`ExampleCode`](https://github.com/PumaProgrammingLanguage/puma-compiler-phase-1d/blob/main/ExampleCode/README.md).
+Puma and its compiler are still evolving. For v0.3 features and limitations, see the [Puma Language Guide](https://github.com/PumaProgrammingLanguage/puma-compiler-phase-1d/blob/main/doc/Puma-Guide.md). For the complete language design, see the [Puma Programming Language Specification](https://github.com/PumaProgrammingLanguage/puma-compiler-phase-1d/blob/main/doc/Puma%20Programming%20Language%20Specification.md) and its [summary](https://github.com/PumaProgrammingLanguage/puma-compiler-phase-1d/blob/main/doc/Puma-Programming-Language-Specification-Summary.md). Runnable samples are in [`ExampleCode`](https://github.com/PumaProgrammingLanguage/puma-compiler-phase-1d/blob/main/ExampleCode/README.md).
 
 ## Prerequisites
 
-For the commands below, use an x64 Visual Studio Developer Command Prompt and have these available:
+Use a terminal on native ARM64 macOS. Install this package's compiler, .NET 10 runtime, and Apple's Command Line Tools (`clang++`) as described in [INSTALL.md](INSTALL.md).
 
-- The Puma compiler (`puma`) on `PATH`.
-
-- `clang++` on `PATH` (or configure its location with `PUMA_CLANGXX`).
-
-- The .NET 10 runtime required by the compiler installation.
-
-- The Puma standard library when the program imports it. Set `PUMA_STDLIB_ROOT` to the installed root containing `include\` and `lib\x64\Release\`. The standard library is needed by examples that use `PumaConsole`, `PumaFile`, or other runtime libraries.
-
-See [INSTALL.md](INSTALL.md) for installing the compiler and configuring the standard library. Check which compiler will run with `where puma`, and check its version with `puma --version`.
+When a program imports Puma runtime libraries, the installer sets `PUMA_STDLIB_ROOT` to the root containing `include/` and `lib/osx-arm64/Release/`. The compiler uses the standard library that matches this macOS ARM64 package. Check the compiler with `command -v puma` and `puma --version`.
 
 ## A first program
 
@@ -31,13 +23,13 @@ PumaConsole.Pause()
 Build it from the directory containing the file:
 
 ```
-puma HelloWorld.puma -o HelloWorld.exe
+puma HelloWorld.puma -o HelloWorld
 ```
 
 Run the program:
 
 ```
-HelloWorld.exe
+./HelloWorld
 ```
 
 Puma also accepts a `start` section explicitly:
@@ -71,7 +63,7 @@ Properties use assignment syntax, such as `count = 0 int` or `name = String("Pum
 A single-file program is built in one compiler invocation:
 
 ```
-puma MyProgram.puma -o MyProgram.exe
+puma MyProgram.puma -o MyProgram
 ```
 
 The compiler writes `MyProgram.cpp` and `MyProgram.hpp` next to the Puma source, then invokes `clang++` to build the executable. Generated C++ files are build outputs; make changes in the `.puma` source instead. To generate C++ without compiling it, use:
@@ -101,14 +93,14 @@ A typical project directory looks like this:
 MyProject/
     Main.puma
     Helpers.puma
-    Build.bat
+    build script
 ```
 
 For each source file in the application that is not the entry-point file, first generate its `.cpp` and `.hpp` files. Then invoke puma on the entry-point file and pass the generated `.cpp` files as compiler arguments:
 
 ```
 puma -emit-c Helpers.puma
-puma Main.puma Helpers.cpp -o MyProject.exe
+puma Main.puma Helpers.cpp -o MyProject
 ```
 
 The last command generates Main.cpp and Main.hpp then compiles `Main.cpp`, and compiles and links `Helpers.cpp`. Include every imported Puma source's generated `.cpp` in that final command. If the project imports other Puma files, generate those too; run `-emit-c` on them before compiling the entry point so their generated headers are present. For larger projects, put these commands in a build script and stop if any command fails.
@@ -116,33 +108,32 @@ The last command generates Main.cpp and Main.hpp then compiles `Main.cpp`, and c
 Run the executable from the project directory:
 
 ```
-MyProject.exe
+./MyProject
 ```
 
-The compiler accepts only one `.puma` source file per invocation. Additional source arguments in the final build command are generated C++ files passed through to `clang++`, not extra Puma entry points. The multi-file workflow used by the repository's game example is in [`ExampleCode/FullFeatureGameExample/Build.bat`](https://github.com/PumaProgrammingLanguage/puma-compiler-phase-1d/blob/main/ExampleCode/FullFeatureGameExample/Build.bat) and its [README](https://github.com/PumaProgrammingLanguage/puma-compiler-phase-1d/blob/main/ExampleCode/FullFeatureGameExample/README.md).
+The compiler accepts only one `.puma` source file per invocation. Additional source arguments in the final build command are generated C++ files passed through to `clang++`, not extra Puma entry points. The repository's [multi-file game build script](https://github.com/PumaProgrammingLanguage/puma-compiler-phase-1d/blob/main/ExampleCode/FullFeatureGameExample/Build.bat) is a Windows batch example; see its [README](https://github.com/PumaProgrammingLanguage/puma-compiler-phase-1d/blob/main/ExampleCode/FullFeatureGameExample/README.md) for the project structure.
 
 ### Building with object files
 
-As an alternative, compile each Puma file separately to an object file and link the objects into the executable. This allows unchanged objects to be reused in incremental builds instead of recompiling every C++ source. From an x64 Visual Studio Developer Command Prompt, the following commands build the `Main.puma` and `Helpers.puma` project above, assuming neither file requires a Puma runtime library:
+As an alternative, compile each Puma file separately to an object file and link the objects. These macOS ARM64 commands build the `Main.puma` and `Helpers.puma` project above, assuming neither file requires a Puma runtime library:
 
 ```
-puma Helpers.puma -c -o Helpers.obj
-
-puma Main.puma -c -o Main.obj
-clang++ --target=x86_64-pc-windows-msvc -fms-runtime-lib=dll Main.obj Helpers.obj -o MyProject.exe
+puma Helpers.puma -c -o Helpers.o
+puma Main.puma -c -o Main.o
+clang++ Main.o Helpers.o -o MyProject
 ```
 
-Each `puma <file>.puma -c` invocation generates that file's `.cpp` and `.hpp` and compiles the generated `.cpp` to an object in the same command; a separate `-emit-c` step is not needed. Compile imported Puma files first so their generated headers exist before compiling files that include them. `puma` passes `-c` to `clang++` to compile without linking. Include an object for every required Puma source in the final link. Use the same `clang++` configured for Puma; if using `PUMA_CLANGXX`, invoke `"%PUMA_CLANGXX%"` instead of `clang++` in the link command.
+Each `puma <file>.puma -c` invocation generates `.cpp` and `.hpp` files and compiles the generated C++ to an object. Compile imported Puma files first and include every required source object in the final link. Use the same `clang++` configured for Puma; if needed, invoke `"$PUMA_CLANGXX"` instead.
 
-When any object uses the Puma runtime, the final `clang++` link must also include the runtime libraries required by **all** the objects, not just the entry point. For example, a project using PumaConsole and PumaType can link with:
+When objects use Puma runtime types, link all required runtime libraries, for example:
 
 ```
-clang++ --target=x86_64-pc-windows-msvc -fms-runtime-lib=dll Main.obj Helpers.obj "%PUMA_STDLIB_ROOT%\lib\x64\Release\PumaConsole.lib" "%PUMA_STDLIB_ROOT%\lib\x64\Release\PumaType.lib" -o MyProject.exe
+clang++ Main.o Helpers.o "$PUMA_STDLIB_ROOT/lib/osx-arm64/Release/libPumaConsole.a" "$PUMA_STDLIB_ROOT/lib/osx-arm64/Release/libPumaType.a" -o MyProject
 ```
 
-Add other required libraries, such as `PumaFile.lib`, and any native libraries as needed. Puma normally selects runtime libraries for the file being compiled, but the standalone `clang++` link does not do that automatically. During `puma -c`, Clang may warn that those library inputs and search paths are unused because no linking occurs; they are still needed in the final link.
+Add other required archives such as `libPumaFile.a` and any native libraries. The standalone `clang++` link does not select Puma libraries automatically. During `puma -c`, Clang may warn that library inputs are unused; they are still needed for the final link.
 
-For incremental builds, regenerate changed sources and rebuild affected objects, including files that depend on changed generated headers; then relink. Changes to compiler options or dependencies can also require rebuilding. Use a build script or build system to track these dependencies and stop on errors rather than blindly rerunning every command above.
+For incremental builds, rebuild changed sources and files that depend on changed generated headers, then relink.
 
 ## Useful next steps
 

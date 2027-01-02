@@ -8,15 +8,22 @@ param(
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 2
 
+if ($PSScriptRoot -notmatch 'PumaSDK-Installer-win-(x64|arm64)-') {
+	throw 'Run this installer from a Windows PumaSDK-Installer-win-x64 or win-arm64 package.'
+}
+$TargetArchitecture = $Matches[1]
+$ToolchainComponent = if ($TargetArchitecture -eq 'arm64') { 'Microsoft.VisualStudio.Component.VC.Tools.ARM64' } else { 'Microsoft.VisualStudio.Component.VC.Tools.x86.x64' }
+
 function Assert-Payload {
 	$required = @(
-		'Puma.exe', 'Puma.dll', 'Puma.deps.json', 'Puma.runtimeconfig.json',
+		'Puma.dll', 'Puma.deps.json', 'Puma.runtimeconfig.json',
 		'include\PumaType\String.hpp', 'include\PumaType\Character.hpp',
 		'include\PumaType\Object.hpp', 'include\PumaConsole\Console.hpp',
 		'include\PumaFile\Text.hpp', 'include\PumaFile\Directory.hpp',
-		'lib\x64\Release\PumaType.lib', 'lib\x64\Release\PumaConsole.lib',
-		'lib\x64\Release\PumaFile.lib'
+		("lib\win-$TargetArchitecture\Release\PumaType.lib"), ("lib\win-$TargetArchitecture\Release\PumaConsole.lib"),
+		("lib\win-$TargetArchitecture\Release\PumaFile.lib")
 	)
+	if ($TargetArchitecture -eq 'x64') { $required += 'Puma.exe' }
 	foreach ($item in $required) {
 		if (-not (Test-Path -LiteralPath (Join-Path $PSScriptRoot $item) -PathType Leaf)) {
 			throw "Missing installer payload: $item. Copy the Release compiler and complete standard library into the staging folder."
@@ -34,7 +41,7 @@ function Test-DotNetRuntime {
 function Get-VisualStudio {
 	$vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
 	if (-not (Test-Path -LiteralPath $vswhere -PathType Leaf)) { return $null }
-	$paths = @(& $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath)
+	$paths = @(& $vswhere -latest -products '*' -requires $ToolchainComponent -property installationPath)
 	if ($LASTEXITCODE -ne 0) { throw 'Visual Studio toolchain discovery failed.' }
 	if ($paths.Count -eq 0) { return $null }
 	$devcmd = Join-Path $paths[0] 'Common7\Tools\VsDevCmd.bat'
@@ -50,7 +57,7 @@ function Get-Clang([string]$DevCmd) {
 	if ($command) { $candidates += $command.Source }
 	if ($DevCmd) {
 		$instance = Split-Path (Split-Path (Split-Path $DevCmd))
-		$candidates += (Join-Path $instance 'VC\Tools\Llvm\x64\bin\clang++.exe')
+		$candidates += (Join-Path $instance ("VC\Tools\Llvm\$TargetArchitecture\bin\clang++.exe"))
 		$candidates += (Join-Path $instance 'VC\Tools\Llvm\bin\clang++.exe')
 	}
 	foreach ($path in $candidates) {
@@ -68,8 +75,8 @@ function Test-WindowsSdk {
 		$lib = Join-Path $roots.KitsRoot10 ("Lib\" + $version.Name)
 		if ((Test-Path -LiteralPath (Join-Path $version.FullName 'um\Windows.h') -PathType Leaf) -and
 			(Test-Path -LiteralPath (Join-Path $version.FullName 'ucrt\stdio.h') -PathType Leaf) -and
-			(Test-Path -LiteralPath (Join-Path $lib 'um\x64\kernel32.lib') -PathType Leaf) -and
-			(Test-Path -LiteralPath (Join-Path $lib 'ucrt\x64\ucrt.lib') -PathType Leaf)) { return $true }
+			(Test-Path -LiteralPath (Join-Path $lib "um\$TargetArchitecture\kernel32.lib") -PathType Leaf) -and
+			(Test-Path -LiteralPath (Join-Path $lib "ucrt\$TargetArchitecture\ucrt.lib") -PathType Leaf)) { return $true }
 	}
 	return $false
 }
@@ -80,14 +87,14 @@ function Install-Package([string]$Id, [string]$Override = '') {
 	if (-not $winget) { throw 'Windows Package Manager (winget) is required to install missing prerequisites. Install App Installer, then retry.' }
 	Write-Host "Missing prerequisite: $Id. This will download and install software from the winget source and accept its package and source agreements."
 	if ((Read-Host 'Continue? [y/N]') -notmatch '^(y|yes)$') { throw "Installation of $Id was cancelled." }
-	$arguments = @('install', '--id', $Id, '--exact', '--source', 'winget', '--architecture', 'x64', '--silent', '--accept-package-agreements', '--accept-source-agreements', '--disable-interactivity')
+	$arguments = @('install', '--id', $Id, '--exact', '--source', 'winget', '--architecture', $TargetArchitecture, '--silent', '--accept-package-agreements', '--accept-source-agreements', '--disable-interactivity')
 	if ($Override) { $arguments += @('--override', $Override) }
 	& $winget.Source @arguments
 	if ($LASTEXITCODE -ne 0) { throw "Installation of $Id failed with exit code $LASTEXITCODE. Check the installer output; a reboot may be required." }
 }
 
 function Install-BuildTools([string]$ExistingDevCmd, [bool]$NeedsSdk) {
-	if ($NoDownload) { throw 'MSVC x64 tools or Windows SDK are missing; downloads are disabled.' }
+	if ($NoDownload) { throw "MSVC $TargetArchitecture tools or Windows SDK are missing; downloads are disabled." }
 	$vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
 	$instance = $null
 	if ($ExistingDevCmd) {
@@ -103,12 +110,12 @@ function Install-BuildTools([string]$ExistingDevCmd, [bool]$NeedsSdk) {
 		Write-Host "Visual Studio at $instance needs additional components. Setup will download and install them and may request administrator permission."
 		if ((Read-Host 'Continue? [y/N]') -notmatch '^(y|yes)$') { throw 'Visual Studio component installation was cancelled.' }
 		$arguments = @('modify', '--installPath', ('"' + $instance + '"'), '--passive', '--wait', '--norestart')
-		if (-not $ExistingDevCmd) { $arguments += @('--add', 'Microsoft.VisualStudio.Component.VC.Tools.x86.x64') }
+		if (-not $ExistingDevCmd) { $arguments += @('--add', $ToolchainComponent) }
 		if ($NeedsSdk) { $arguments += @('--add', 'Microsoft.VisualStudio.Component.Windows11SDK.26100') }
 		$result = Start-Process -FilePath $setup -ArgumentList $arguments -Verb RunAs -Wait -PassThru
 		if ($result.ExitCode -ne 0) { throw "Visual Studio component installation returned $($result.ExitCode). Check setup output; a reboot may be required." }
 	} else {
-		$options = '--passive --wait --norestart --add Microsoft.VisualStudio.Workload.VCTools --add Microsoft.VisualStudio.Component.VC.Tools.x86.x64'
+		$options = "--passive --wait --norestart --add Microsoft.VisualStudio.Workload.VCTools --add $ToolchainComponent"
 		if ($NeedsSdk) { $options += ' --add Microsoft.VisualStudio.Component.Windows11SDK.26100' }
 		Install-Package 'Microsoft.VisualStudio.2022.BuildTools' $options
 	}
@@ -119,16 +126,21 @@ function Assert-SafeCommandPath([string]$Path) {
 }
 
 try {
-	if (-not [Environment]::Is64BitOperatingSystem -or $env:PROCESSOR_ARCHITECTURE -eq 'ARM64') {
-		throw 'This installer requires x64 Windows.'
+	$nativeArchitecture = [Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString().ToLowerInvariant()
+	if ($nativeArchitecture -ne $TargetArchitecture) {
+		throw "This package targets Windows $TargetArchitecture but the operating system is $nativeArchitecture. Use the matching installer package."
 	}
 	Assert-Payload
 	$destination = [IO.Path]::GetFullPath($InstallDirectory)
 	if (Test-Path -LiteralPath $destination) { throw "Installation destination already exists: $destination. Choose a new directory; existing files will not be overwritten." }
 
 	if (-not (Test-DotNetRuntime)) { Install-Package 'Microsoft.DotNet.Runtime.10' }
-	if (-not (Test-DotNetRuntime)) { throw '.NET 10 x64 runtime was not detected after installation.' }
-	& (Join-Path $PSScriptRoot 'Puma.exe') --version
+	if (-not (Test-DotNetRuntime)) { throw ".NET 10 $TargetArchitecture runtime was not detected after installation." }
+	if ($TargetArchitecture -eq 'x64') {
+		& (Join-Path $PSScriptRoot 'Puma.exe') --version
+	} else {
+		& (Join-Path $env:ProgramFiles 'dotnet\dotnet.exe') (Join-Path $PSScriptRoot 'Puma.dll') --version
+	}
 	if ($LASTEXITCODE -ne 0) { throw 'The staged compiler could not run with the installed .NET runtime.' }
 
 	$devcmd = Get-VisualStudio
@@ -138,7 +150,7 @@ try {
 		$devcmd = Get-VisualStudio
 		$hasSdk = Test-WindowsSdk
 	}
-	if (-not $devcmd -or -not $hasSdk) { throw 'Visual Studio x64 C++ build tools or a complete Windows SDK were not found. Repair them, then retry.' }
+	if (-not $devcmd -or -not $hasSdk) { throw "Visual Studio $TargetArchitecture C++ build tools or a complete Windows SDK were not found. Repair them, then retry." }
 
 	$clang = Get-Clang $devcmd
 	if (-not $clang) {
@@ -152,7 +164,9 @@ try {
 	New-Item -ItemType Directory -Path $destination -ErrorAction Stop | Out-Null
 	$compilerDirectory = Join-Path $destination 'compiler'
 	New-Item -ItemType Directory -Path $compilerDirectory -ErrorAction Stop | Out-Null
-	foreach ($item in @('Puma.exe', 'Puma.dll', 'Puma.deps.json', 'Puma.runtimeconfig.json')) {
+	$compilerFiles = @('Puma.dll', 'Puma.deps.json', 'Puma.runtimeconfig.json')
+	if ($TargetArchitecture -eq 'x64') { $compilerFiles += 'Puma.exe' }
+	foreach ($item in $compilerFiles) {
 		Copy-Item -LiteralPath (Join-Path $PSScriptRoot $item) -Destination $compilerDirectory -ErrorAction Stop
 	}
 	Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'include') -Destination $destination -Recurse -ErrorAction Stop
@@ -161,11 +175,12 @@ try {
 		'@echo off',
 		'setlocal',
 		'set "PUMA_STDLIB_ROOT=%~dp0"',
+		('set "PUMA_TARGET_ARCH=' + $TargetArchitecture + '"'),
 		'set "PATH=%ProgramFiles(x86)%\Microsoft Visual Studio\Installer;%PATH%"',
 		('set "PUMA_CLANGXX=' + $clang + '"'),
-		('call "' + $devcmd + '" -no_logo -arch=x64 -host_arch=x64 >nul'),
+		('call "' + $devcmd + '" -no_logo -arch=' + $TargetArchitecture + ' -host_arch=' + $nativeArchitecture + ' >nul'),
 		'if errorlevel 1 exit /b %errorlevel%',
-		'"%~dp0compiler\Puma.exe" %*',
+		(if ($TargetArchitecture -eq 'x64') { '"%~dp0compiler\Puma.exe" %*' } else { '"%ProgramFiles%\dotnet\dotnet.exe" "%~dp0compiler\Puma.dll" %*' }),
 		'exit /b %errorlevel%'
 	)
 	[IO.File]::WriteAllLines((Join-Path $destination 'puma.cmd'), $launcher, [Text.Encoding]::Default)

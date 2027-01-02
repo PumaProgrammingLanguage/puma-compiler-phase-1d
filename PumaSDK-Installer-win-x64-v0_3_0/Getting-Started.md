@@ -1,22 +1,14 @@
 # Getting Started with Puma
 
-This guide introduces the Puma source layout and shows how to build a single-file program and a multi-file project with the current compiler. Puma source files use the `.puma` extension. The compiler translates Puma to C++ and invokes `clang++` to build native Windows executables.
+This guide introduces the Puma source layout and shows how to build single-file and multi-file projects. Puma source files use the `.puma` extension. The compiler translates Puma to C++ and invokes `clang++` to build native Windows x64 executables.
 
-Puma and its compiler are still evolving. For the features implemented in v0.3 and their limitations, see the [Puma Language Guide](https://github.com/PumaProgrammingLanguage/puma-compiler-phase-1d/blob/main/doc/Puma-Guide.md). For the complete language design, see the [Puma Programming Language Specification](https://github.com/PumaProgrammingLanguage/puma-compiler-phase-1d/blob/main/doc/Puma%20Programming%20Language%20Specification.md) and its [summary](https://github.com/PumaProgrammingLanguage/puma-compiler-phase-1d/blob/main/doc/Puma-Programming-Language-Specification-Summary.md). Runnable samples are in [`ExampleCode`](https://github.com/PumaProgrammingLanguage/puma-compiler-phase-1d/blob/main/ExampleCode/README.md).
+Puma and its compiler are still evolving. For v0.3 features and limitations, see the [Puma Language Guide](https://github.com/PumaProgrammingLanguage/puma-compiler-phase-1d/blob/main/doc/Puma-Guide.md). For the complete language design, see the [Puma Programming Language Specification](https://github.com/PumaProgrammingLanguage/puma-compiler-phase-1d/blob/main/doc/Puma%20Programming%20Language%20Specification.md) and its [summary](https://github.com/PumaProgrammingLanguage/puma-compiler-phase-1d/blob/main/doc/Puma-Programming-Language-Specification-Summary.md). Runnable samples are in [`ExampleCode`](https://github.com/PumaProgrammingLanguage/puma-compiler-phase-1d/blob/main/ExampleCode/README.md).
 
 ## Prerequisites
 
-For the commands below, use an x64 Visual Studio Developer Command Prompt and have these available:
+Use an x64 Visual Studio Developer Command Prompt. Install this package's compiler, .NET 10 runtime, Clang, and x64 C++ build tools as described in [INSTALL.md](INSTALL.md).
 
-- The Puma compiler (`puma`) on `PATH`.
-
-- `clang++` on `PATH` (or configure its location with `PUMA_CLANGXX`).
-
-- The .NET 10 runtime required by the compiler installation.
-
-- The Puma standard library when the program imports it. Set `PUMA_STDLIB_ROOT` to the installed root containing `include\` and `lib\x64\Release\`. The standard library is needed by examples that use `PumaConsole`, `PumaFile`, or other runtime libraries.
-
-See [INSTALL.md](INSTALL.md) for installing the compiler and configuring the standard library. Check which compiler will run with `where puma`, and check its version with `puma --version`.
+When a program imports Puma runtime libraries, the installer sets `PUMA_STDLIB_ROOT` to the root containing `include\` and `lib\win-x64\Release\`. The compiler uses the standard library that matches this Windows x64 package. Check the compiler with `where puma` and `puma --version`.
 
 ## A first program
 
@@ -123,26 +115,25 @@ The compiler accepts only one `.puma` source file per invocation. Additional sou
 
 ### Building with object files
 
-As an alternative, compile each Puma file separately to an object file and link the objects into the executable. This allows unchanged objects to be reused in incremental builds instead of recompiling every C++ source. From an x64 Visual Studio Developer Command Prompt, the following commands build the `Main.puma` and `Helpers.puma` project above, assuming neither file requires a Puma runtime library:
+As an alternative, compile each Puma file separately to an object file and link the objects. These x64 Visual Studio Developer Command Prompt commands build the `Main.puma` and `Helpers.puma` project above, assuming neither file requires a Puma runtime library:
 
 ```
 puma Helpers.puma -c -o Helpers.obj
-
 puma Main.puma -c -o Main.obj
 clang++ --target=x86_64-pc-windows-msvc -fms-runtime-lib=dll Main.obj Helpers.obj -o MyProject.exe
 ```
 
-Each `puma <file>.puma -c` invocation generates that file's `.cpp` and `.hpp` and compiles the generated `.cpp` to an object in the same command; a separate `-emit-c` step is not needed. Compile imported Puma files first so their generated headers exist before compiling files that include them. `puma` passes `-c` to `clang++` to compile without linking. Include an object for every required Puma source in the final link. Use the same `clang++` configured for Puma; if using `PUMA_CLANGXX`, invoke `"%PUMA_CLANGXX%"` instead of `clang++` in the link command.
+Each `puma <file>.puma -c` invocation generates `.cpp` and `.hpp` files and compiles the generated C++ to an object. Compile imported Puma files first and include every required source object in the final link. Use the same `clang++` configured for Puma; if needed, invoke `"%PUMA_CLANGXX%"` instead.
 
-When any object uses the Puma runtime, the final `clang++` link must also include the runtime libraries required by **all** the objects, not just the entry point. For example, a project using PumaConsole and PumaType can link with:
+When objects use Puma runtime types, link all required runtime libraries, for example:
 
 ```
-clang++ --target=x86_64-pc-windows-msvc -fms-runtime-lib=dll Main.obj Helpers.obj "%PUMA_STDLIB_ROOT%\lib\x64\Release\PumaConsole.lib" "%PUMA_STDLIB_ROOT%\lib\x64\Release\PumaType.lib" -o MyProject.exe
+clang++ --target=x86_64-pc-windows-msvc -fms-runtime-lib=dll Main.obj Helpers.obj "%PUMA_STDLIB_ROOT%\lib\win-x64\Release\PumaConsole.lib" "%PUMA_STDLIB_ROOT%\lib\win-x64\Release\PumaType.lib" -o MyProject.exe
 ```
 
-Add other required libraries, such as `PumaFile.lib`, and any native libraries as needed. Puma normally selects runtime libraries for the file being compiled, but the standalone `clang++` link does not do that automatically. During `puma -c`, Clang may warn that those library inputs and search paths are unused because no linking occurs; they are still needed in the final link.
+Add other required libraries such as `PumaFile.lib`. The standalone `clang++` link does not select Puma libraries automatically. During `puma -c`, Clang may warn that library inputs are unused; they are still needed for the final link.
 
-For incremental builds, regenerate changed sources and rebuild affected objects, including files that depend on changed generated headers; then relink. Changes to compiler options or dependencies can also require rebuilding. Use a build script or build system to track these dependencies and stop on errors rather than blindly rerunning every command above.
+For incremental builds, rebuild changed sources and files that depend on changed generated headers, then relink.
 
 ## Useful next steps
 

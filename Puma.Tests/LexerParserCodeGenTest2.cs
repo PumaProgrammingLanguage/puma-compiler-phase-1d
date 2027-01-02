@@ -385,7 +385,7 @@ int main()
                 else
                 {
                     Assert.AreEqual(1, process.ExitCode);
-                    Assert.AreEqual("Puma build error: Unable to locate the installed Puma runtime. Set PUMA_STDLIB_ROOT to the directory containing include and lib\\x64\\Release, or install them beside the compiler executable.", standardError.Trim());
+                    Assert.AreEqual($"Puma build error: Unable to locate the installed Puma runtime. Set PUMA_STDLIB_ROOT to the directory containing include and {Path.Combine("lib", "win-x64", "Release")}, or install them beside the compiler executable.", standardError.Trim());
                     Assert.IsFalse(File.Exists(executablePath));
                 }
             }

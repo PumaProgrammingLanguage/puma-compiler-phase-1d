@@ -17,6 +17,7 @@
 
 using System.Diagnostics;
 using System.Reflection;
+using System.Runtime.InteropServices;
 
 namespace Puma
 {
@@ -114,20 +115,26 @@ namespace Puma
                     return 0;
                 }
 
+                var targetArchitecture = GetTargetArchitecture();
                 var clangArguments = new List<string>
                 {
                     cppSourceFileName,
-                    "-std=c++20",
-                    "--target=x86_64-pc-windows-msvc",
-                    "-fms-runtime-lib=dll"
+                    "-std=c++20"
                 };
+                if (OperatingSystem.IsWindows())
+                {
+                    var windowsArchitecture = targetArchitecture == "arm64" ? "aarch64" : "x86_64";
+                    clangArguments.Add($"--target={windowsArchitecture}-pc-windows-msvc");
+                    clangArguments.Add("-fms-runtime-lib=dll");
+                }
 
                 if (requiredRuntimeLibraries.Count > 0)
                 {
                     var installedRuntime = FindInstalledPumaRuntime();
                     if (installedRuntime == null)
                     {
-                        throw new InvalidOperationException("Unable to locate the installed Puma runtime. Set PUMA_STDLIB_ROOT to the directory containing include and lib\\x64\\Release, or install them beside the compiler executable.");
+                        var expectedLibraryDirectory = Path.Combine("lib", GetTargetRuntimeIdentifier(), "Release");
+                        throw new InvalidOperationException($"Unable to locate the installed Puma runtime. Set PUMA_STDLIB_ROOT to the directory containing include and {expectedLibraryDirectory}, or install them beside the compiler executable.");
                     }
 
                     clangArguments.Add("-I");
@@ -266,7 +273,7 @@ namespace Puma
             {
                 startInfo.ArgumentList.Add(argument);
             }
-            ConfigureX64LibraryPath(startInfo);
+            ConfigureNativeLibraryPath(startInfo);
             var process = new Process { StartInfo = startInfo };
 
             process.Start();
@@ -314,15 +321,29 @@ namespace Puma
                 return configuredCompiler;
             }
 
-            var installedCompiler = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "LLVM", "bin", "clang++.exe");
-            return File.Exists(installedCompiler) ? installedCompiler : "clang++";
+            if (OperatingSystem.IsWindows())
+            {
+                var installedCompiler = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "LLVM", "bin", "clang++.exe");
+                if (File.Exists(installedCompiler))
+                {
+                    return installedCompiler;
+                }
+            }
+
+            return "clang++";
         }
 
-        private static void ConfigureX64LibraryPath(ProcessStartInfo startInfo)
+        private static void ConfigureNativeLibraryPath(ProcessStartInfo startInfo)
         {
+            if (!OperatingSystem.IsWindows())
+            {
+                return;
+            }
+
+            var targetDirectory = "\\" + GetTargetArchitecture() + "\\";
             var libraryPaths = (Environment.GetEnvironmentVariable("LIB") ?? string.Empty)
                 .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
-                .Select(path => path.Replace("\\x86", "\\x64", StringComparison.OrdinalIgnoreCase))
+                .Select(path => path.Replace("\\x86\\", targetDirectory, StringComparison.OrdinalIgnoreCase))
                 .Where(Directory.Exists)
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToArray();
@@ -333,12 +354,51 @@ namespace Puma
             }
         }
 
+        private static string GetTargetArchitecture()
+        {
+            var configuredArchitecture = Environment.GetEnvironmentVariable("PUMA_TARGET_ARCH");
+            if (!string.IsNullOrWhiteSpace(configuredArchitecture))
+            {
+                if (configuredArchitecture.Equals("x64", StringComparison.OrdinalIgnoreCase)
+                    || configuredArchitecture.Equals("arm64", StringComparison.OrdinalIgnoreCase))
+                {
+                    return configuredArchitecture.ToLowerInvariant();
+                }
+
+                throw new InvalidOperationException($"Unsupported PUMA_TARGET_ARCH '{configuredArchitecture}'. Use x64 or arm64.");
+            }
+
+            return RuntimeInformation.ProcessArchitecture switch
+            {
+                Architecture.X64 => "x64",
+                Architecture.Arm64 => "arm64",
+                _ => throw new InvalidOperationException($"Unsupported process architecture '{RuntimeInformation.ProcessArchitecture}'. Puma supports x64 and arm64.")
+            };
+        }
+
+        private static string GetTargetRuntimeIdentifier()
+        {
+            var operatingSystem = OperatingSystem.IsWindows() ? "win"
+                : OperatingSystem.IsMacOS() ? "osx"
+                : OperatingSystem.IsLinux() ? "linux"
+                : throw new InvalidOperationException("Puma supports Windows, Linux, and macOS only.");
+
+            return $"{operatingSystem}-{GetTargetArchitecture()}";
+        }
+
+        private static string GetRuntimeLibraryExtension() => OperatingSystem.IsWindows() ? ".lib" : ".a";
+
         internal static InstalledPumaRuntime? FindInstalledPumaRuntime()
         {
             var configuredRoot = Environment.GetEnvironmentVariable("PUMA_STDLIB_ROOT");
             var runtimeRoot = string.IsNullOrWhiteSpace(configuredRoot) ? AppContext.BaseDirectory : configuredRoot;
             var includeDirectory = Path.Combine(runtimeRoot, "include");
-            var libraryDirectory = Path.Combine(runtimeRoot, "lib", "x64", "Release");
+            var libraryDirectory = Path.Combine(runtimeRoot, "lib", GetTargetRuntimeIdentifier(), "Release");
+            if (!Directory.Exists(libraryDirectory) && OperatingSystem.IsWindows() && GetTargetArchitecture() == "x64")
+            {
+                libraryDirectory = Path.Combine(runtimeRoot, "lib", "x64", "Release");
+            }
+
             return IsInstalledPumaRuntime(includeDirectory, libraryDirectory)
                 ? new InstalledPumaRuntime(includeDirectory, libraryDirectory)
                 : null;
@@ -353,14 +413,16 @@ namespace Puma
                 && Directory.Exists(Path.Combine(includeDirectory, "PumaFile"));
         }
 
-        private static IEnumerable<string> GetRuntimeLibraryPaths(InstalledPumaRuntime runtime, IEnumerable<string> requiredLibraries)
+        internal static IEnumerable<string> GetRuntimeLibraryPaths(InstalledPumaRuntime runtime, IEnumerable<string> requiredLibraries)
         {
             foreach (var libraryName in requiredLibraries)
             {
-                var libraryPath = Path.Combine(runtime.LibraryDirectory, $"{libraryName}.lib");
+                var libraryFileName = OperatingSystem.IsWindows() ? libraryName : $"lib{libraryName}";
+                var libraryNameWithExtension = libraryFileName + GetRuntimeLibraryExtension();
+                var libraryPath = Path.Combine(runtime.LibraryDirectory, libraryNameWithExtension);
                 if (!File.Exists(libraryPath))
                 {
-                    throw new InvalidOperationException($"Unable to locate the installed Puma runtime library '{libraryName}.lib' in '{runtime.LibraryDirectory}'.");
+                    throw new InvalidOperationException($"Unable to locate the installed Puma runtime library '{libraryNameWithExtension}' in '{runtime.LibraryDirectory}'.");
                 }
 
                 yield return libraryPath;
